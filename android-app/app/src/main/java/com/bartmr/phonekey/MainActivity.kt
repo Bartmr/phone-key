@@ -1,8 +1,13 @@
 package com.bartmr.phonekey
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavType
@@ -19,8 +24,22 @@ import com.bartmr.phonekey.ui.screens.keydetail.KeyDetailScreen
 import com.bartmr.phonekey.ui.screens.settings.SettingsScreen
 
 class MainActivity : AppCompatActivity() {
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted: Boolean ->
+        if (!granted) {
+            Log.w(
+                TAG,
+                "POST_NOTIFICATIONS permission denied; signing approval notifications will not be shown",
+            )
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        requestNotificationPermission()
 
         val app = application as PhoneKeyApplication
         val repository = app.repository
@@ -37,6 +56,20 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    companion object {
+        private const val TAG = "MainActivity"
     }
 }
 

@@ -2,7 +2,6 @@ package com.bartmr.phonekey.httpserver
 
 import android.util.Base64
 import android.util.Log
-import androidx.fragment.app.FragmentActivity
 import com.bartmr.phonekey.keystore.KeysRepository
 import com.bartmr.phonekey.keystore.KeystoreSigner
 import com.bartmr.phonekey.keystore.SignResult
@@ -32,7 +31,6 @@ class PhoneKeyHttpServer(
     private val repository: KeysRepository,
     private val settings: AppSettings,
     private val signer: KeystoreSigner,
-    private val getCurrentActivity: () -> FragmentActivity?,
 ) {
     private val commandMutex = Mutex()
     private var engine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
@@ -149,16 +147,7 @@ class PhoneKeyHttpServer(
             }
             val algorithm = KeystoreSigner.deriveAlgorithm(storedKey)
 
-            val activity = getCurrentActivity()
-                ?: run {
-                    Log.e(TAG, "No foreground activity available to approve signing")
-                    call.respond(HttpStatusCode.ServiceUnavailable)
-                    return
-                }
-
-            val result = withContext(Dispatchers.Main) {
-                signer.sign(entry.privateKey, data, algorithm, storedKey, activity)
-            }
+            val result = signer.sign(entry.privateKey, data, algorithm, storedKey)
 
             when (result) {
                 is SignResult.Success -> {
