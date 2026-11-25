@@ -3,8 +3,8 @@ package com.bartmr.phonekey.keys
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricPrompt
-import com.bartmr.phonekey.approval.ApprovalCenter
-import com.bartmr.phonekey.approval.ApprovalOutcome
+import com.bartmr.phonekey.approval.ApprovalCoordinator
+import com.bartmr.phonekey.approval.AuthenticationOutcome
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
@@ -33,7 +33,7 @@ sealed class SignResult {
 }
 
 class KeystoreSigner(
-    private val approvalCenter: ApprovalCenter,
+    private val approvalCoordinator: ApprovalCoordinator,
 ) {
 
     fun getPublicKeyBytes(entry: KeyStore.PrivateKeyEntry): ByteArray {
@@ -47,8 +47,7 @@ class KeystoreSigner(
         storedKey: StoredKey,
     ): SignResult {
         if (!storedKey.userAuthenticationRequired) {
-            val outcome = approvalCenter.awaitApproval(storedKey, null)
-            if (outcome !is ApprovalOutcome.Approved) return SignResult.Denied
+            if (!approvalCoordinator.awaitUserApproval(storedKey)) return SignResult.Denied
 
             val signature = Signature.getInstance(algorithm)
             signature.initSign(privateKey)
@@ -64,18 +63,16 @@ class KeystoreSigner(
         }
         val crypto = BiometricPrompt.CryptoObject(signature)
 
-        val outcome = approvalCenter.awaitApproval(storedKey, crypto)
-        val authenticationResult = when (outcome) {
-            is ApprovalOutcome.Authenticated -> outcome.result
-            ApprovalOutcome.Approved,
-            ApprovalOutcome.Denied -> return SignResult.Denied
-            is ApprovalOutcome.AuthError -> return SignResult.Error(outcome.code, outcome.message)
+        val outcome = approvalCoordinator.awaitAuthentication(storedKey, crypto)
+        val authenticatedSignature = when (outcome) {
+            is AuthenticationOutcome.Success ->
+                outcome.result.cryptoObject?.signature
+                    ?: throw IllegalStateException(
+                        "CryptoObject signature is null after successful authentication"
+                    )
+            AuthenticationOutcome.Denied -> return SignResult.Denied
+            is AuthenticationOutcome.Error -> return SignResult.Error(outcome.code, outcome.message)
         }
-
-        val authenticatedSignature = authenticationResult.cryptoObject?.signature
-            ?: throw IllegalStateException(
-                "CryptoObject signature is null after successful authentication"
-            )
 
         val signatureBytes = try {
             authenticatedSignature.update(data)

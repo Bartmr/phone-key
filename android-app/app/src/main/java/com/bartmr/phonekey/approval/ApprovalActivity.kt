@@ -1,6 +1,7 @@
 package com.bartmr.phonekey.approval
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.biometric.BiometricManager
@@ -12,8 +13,8 @@ import com.bartmr.phonekey.ui.theme.PhoneKeyTheme
 
 class ApprovalActivity : FragmentActivity() {
 
-    private val approvalCenter: ApprovalCenter
-        get() = (application as PhoneKeyApplication).approvalCenter
+    private val approvalCoordinator: ApprovalCoordinator
+        get() = (application as PhoneKeyApplication).approvalCoordinator
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,11 +22,11 @@ class ApprovalActivity : FragmentActivity() {
         val requestId = requireNotNull(intent.getStringExtra(EXTRA_REQUEST_ID)) {
             "ApprovalActivity was launched without '$EXTRA_REQUEST_ID'"
         }
-        val pending = approvalCenter.getPending(requestId) ?: run {
+        val pending = approvalCoordinator.getPending(requestId) ?: run {
             finish()
             return
         }
-        approvalCenter.dismissNotification(requestId)
+        approvalCoordinator.dismissNotification(requestId)
 
         enableEdgeToEdge()
         setContent {
@@ -34,11 +35,11 @@ class ApprovalActivity : FragmentActivity() {
                     keyName = pending.storedKey.name,
                     needsAuthentication = pending.cryptoObject != null,
                     onApprove = {
-                        approvalCenter.respond(requestId, approved = true)
+                        approvalCoordinator.respond(requestId, approved = true)
                         finish()
                     },
                     onDeny = {
-                        approvalCenter.respond(requestId, approved = false)
+                        approvalCoordinator.respond(requestId, approved = false)
                         finish()
                     },
                 )
@@ -52,9 +53,12 @@ class ApprovalActivity : FragmentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        // Leaving this screen without responding (back press, task removal) counts as a denial,
+        // so the pending request is released instead of waiting for its timeout. Rotation also
+        // destroys the activity but recreates it, so it must not deny the request.
         if (!isChangingConfigurations) {
             val requestId = intent.getStringExtra(EXTRA_REQUEST_ID) ?: return
-            approvalCenter.respond(requestId, approved = false)
+            approvalCoordinator.respond(requestId, approved = false)
         }
     }
 
@@ -70,7 +74,7 @@ class ApprovalActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult,
                 ) {
-                    approvalCenter.completeAuthentication(requestId, result)
+                    approvalCoordinator.completeAuthentication(requestId, result)
                     finish()
                 }
 
@@ -81,9 +85,10 @@ class ApprovalActivity : FragmentActivity() {
                     val canceled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
                         errorCode == BiometricPrompt.ERROR_CANCELED
                     if (canceled) {
-                        approvalCenter.respond(requestId, approved = false)
+                        approvalCoordinator.respond(requestId, approved = false)
                     } else {
-                        approvalCenter.failAuthentication(requestId, errorCode, errString.toString())
+                        Log.e(TAG, "Authentication failed ($errorCode): $errString")
+                        approvalCoordinator.failAuthentication(requestId, errorCode, errString.toString())
                     }
                     finish()
                 }
@@ -102,6 +107,7 @@ class ApprovalActivity : FragmentActivity() {
     }
 
     companion object {
+        private const val TAG = "ApprovalActivity"
         const val EXTRA_REQUEST_ID = "com.bartmr.phonekey.approval.request_id"
     }
 }

@@ -1,7 +1,9 @@
 package com.bartmr.phonekey
 
 import android.app.Application
-import com.bartmr.phonekey.approval.ApprovalCenter
+import com.bartmr.phonekey.approval.ApprovalCoordinator
+import com.bartmr.phonekey.approval.ApprovalNotifier
+import com.bartmr.phonekey.approval.ApprovalRequests
 import com.bartmr.phonekey.httpserver.PhoneKeyHttpServer
 import com.bartmr.phonekey.keys.KeystoreSigner
 import com.bartmr.phonekey.keys.KeysRepository
@@ -16,7 +18,7 @@ class PhoneKeyApplication : Application() {
         private set
     lateinit var httpServer: PhoneKeyHttpServer
         private set
-    lateinit var approvalCenter: ApprovalCenter
+    lateinit var approvalCoordinator: ApprovalCoordinator
         private set
 
     override fun onCreate() {
@@ -26,8 +28,12 @@ class PhoneKeyApplication : Application() {
         repository = KeysRepository(applicationContext, keyStore)
         settings = AppSettings(applicationContext)
         val commandMutex = Mutex()
-        approvalCenter = ApprovalCenter(applicationContext)
-        val keystoreSigner = KeystoreSigner(approvalCenter)
+        val approvalRequests = ApprovalRequests()
+        val approvalNotifier = ApprovalNotifier(applicationContext) { requestId ->
+            approvalRequests.respond(requestId, approved = false)
+        }
+        approvalCoordinator = ApprovalCoordinator(approvalRequests, approvalNotifier)
+        val keystoreSigner = KeystoreSigner(approvalCoordinator)
         httpServer = PhoneKeyHttpServer(
             repository = repository,
             settings = settings,
