@@ -3,10 +3,10 @@ package com.bartmr.phonekey
 import android.app.Application
 import com.bartmr.phonekey.approval.ApprovalCenter
 import com.bartmr.phonekey.httpserver.PhoneKeyHttpServer
-import com.bartmr.phonekey.keys.CommandLock
 import com.bartmr.phonekey.keys.KeystoreSigner
 import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.settings.AppSettings
+import kotlinx.coroutines.sync.Mutex
 import java.security.KeyStore
 
 class PhoneKeyApplication : Application() {
@@ -25,14 +25,14 @@ class PhoneKeyApplication : Application() {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").also { it.load(null) }
         repository = KeysRepository(applicationContext, keyStore)
         settings = AppSettings(applicationContext)
-        val commandLock = CommandLock()
+        val commandMutex = Mutex()
         approvalCenter = ApprovalCenter(applicationContext)
         val keystoreSigner = KeystoreSigner(approvalCenter)
         httpServer = PhoneKeyHttpServer(
             repository = repository,
             settings = settings,
             signer = keystoreSigner,
-            commandLock = commandLock,
+            commandMutex = commandMutex,
         )
         httpServer.start()
     }

@@ -25,7 +25,7 @@ class ApprovalActivity : FragmentActivity() {
             finish()
             return
         }
-        approvalCenter.markOpened(requestId)
+        approvalCenter.dismissNotification(requestId)
 
         enableEdgeToEdge()
         setContent {

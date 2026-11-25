@@ -3,19 +3,18 @@ package com.bartmr.phonekey.approval
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import androidx.biometric.BiometricPrompt
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.bartmr.phonekey.R
 import com.bartmr.phonekey.keys.StoredKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.UUID
 
@@ -30,10 +29,7 @@ class PendingApproval internal constructor(
     val storedKey: StoredKey,
     val cryptoObject: BiometricPrompt.CryptoObject?,
     internal val outcome: CompletableDeferred<ApprovalOutcome>,
-) {
-    @Volatile
-    internal var opened = false
-}
+)
 
 class ApprovalCenter(context: Context) {
 
@@ -42,8 +38,21 @@ class ApprovalCenter(context: Context) {
     private val lock = Any()
     private val pending = mutableMapOf<String, PendingApproval>()
 
+    private val dismissalReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val requestId = intent.getStringExtra(EXTRA_REQUEST_ID) ?: return
+            resolve(requestId, ApprovalOutcome.Denied)
+        }
+    }
+
     init {
         createChannel()
+        ContextCompat.registerReceiver(
+            appContext,
+            dismissalReceiver,
+            IntentFilter(ACTION_NOTIFICATION_DISMISSED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
     }
 
     suspend fun awaitApproval(
@@ -57,18 +66,14 @@ class ApprovalCenter(context: Context) {
         }
         postNotification(requestId, storedKey)
 
-        return coroutineScope {
-            val dismissalWatcher = launch { watchForDismissal(requestId, request) }
-            try {
-                withTimeout(APPROVAL_TIMEOUT_MS) {
-                    request.outcome.await()
-                }
-            } catch (_: TimeoutCancellationException) {
-                resolve(requestId, ApprovalOutcome.Denied)
-                ApprovalOutcome.Denied
-            } finally {
-                dismissalWatcher.cancel()
+        return try {
+            withTimeout(APPROVAL_TIMEOUT_MS) {
+                request.outcome.await()
             }
+        } catch (_: TimeoutCancellationException) {
+            ApprovalOutcome.Denied
+        } finally {
+            resolve(requestId, ApprovalOutcome.Denied)
         }
     }
 
@@ -77,10 +82,8 @@ class ApprovalCenter(context: Context) {
             pending[requestId]
         }
 
-    fun markOpened(requestId: String) {
-        synchronized(lock) {
-            pending[requestId]?.opened = true
-        }
+    fun dismissNotification(requestId: String) {
+        cancelNotification(requestId)
     }
 
     fun respond(requestId: String, approved: Boolean) {
@@ -104,34 +107,23 @@ class ApprovalCenter(context: Context) {
         }
     }
 
-    private suspend fun watchForDismissal(requestId: String, request: PendingApproval) {
-        val id = notificationId(requestId)
-        var misses = 0
-        while (true) {
-            delay(DISMISAL_POLL_INTERVAL_MS)
-            val stillPosted = notificationManager
-                .getActiveNotifications()
-                .any { it.id == id }
-            if (stillPosted || request.opened) {
-                misses = 0
-                continue
-            }
-            misses++
-            if (misses >= DISMISSAL_MISSES_BEFORE_DENY) {
-                resolve(requestId, ApprovalOutcome.Denied)
-                return
-            }
-        }
-    }
-
     private fun postNotification(requestId: String, storedKey: StoredKey) {
+        val id = notificationId(requestId)
         val intent = Intent(appContext, ApprovalActivity::class.java)
             .putExtra(ApprovalActivity.EXTRA_REQUEST_ID, requestId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pendingIntent = PendingIntent.getActivity(
             appContext,
-            notificationId(requestId),
+            id,
             intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
+        )
+        val deleteIntent = PendingIntent.getBroadcast(
+            appContext,
+            id,
+            Intent(ACTION_NOTIFICATION_DISMISSED)
+                .setPackage(appContext.packageName)
+                .putExtra(EXTRA_REQUEST_ID, requestId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
         )
 
@@ -142,12 +134,12 @@ class ApprovalCenter(context: Context) {
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(pendingIntent)
+            .setDeleteIntent(deleteIntent)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(notificationId(requestId), notification)
+        notificationManager.notify(id, notification)
     }
 
     private fun cancelNotification(requestId: String) {
@@ -167,8 +159,9 @@ class ApprovalCenter(context: Context) {
     companion object {
         private const val CHANNEL_ID = "signing_approvals"
         private const val APPROVAL_TIMEOUT_MS = 60_000L
-        private const val DISMISAL_POLL_INTERVAL_MS = 1_000L
-        private const val DISMISSAL_MISSES_BEFORE_DENY = 2
+        private const val ACTION_NOTIFICATION_DISMISSED =
+            "com.bartmr.phonekey.approval.NOTIFICATION_DISMISSED"
+        private const val EXTRA_REQUEST_ID = "com.bartmr.phonekey.approval.request_id"
 
         private fun notificationId(requestId: String): Int = requestId.hashCode()
     }
