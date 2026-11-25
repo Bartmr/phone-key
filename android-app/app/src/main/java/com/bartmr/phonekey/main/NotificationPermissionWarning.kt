@@ -31,7 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
 fun NotificationPermissionWarning() {
-    if (!rememberNotificationPermissionGranted()) return
+    if (rememberNotificationPermissionGranted()) return
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
