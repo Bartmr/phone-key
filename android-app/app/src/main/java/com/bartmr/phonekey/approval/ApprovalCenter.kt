@@ -9,7 +9,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.bartmr.phonekey.R
-import com.bartmr.phonekey.keystore.StoredKey
+import com.bartmr.phonekey.keys.StoredKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel

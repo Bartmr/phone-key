@@ -1,4 +1,4 @@
-package com.bartmr.phonekey.ui.screens.keylist
+package com.bartmr.phonekey.main
 
 import android.Manifest
 import android.content.Context

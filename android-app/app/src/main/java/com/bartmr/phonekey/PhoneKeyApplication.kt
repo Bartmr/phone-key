@@ -3,8 +3,8 @@ package com.bartmr.phonekey
 import android.app.Application
 import com.bartmr.phonekey.approval.ApprovalCenter
 import com.bartmr.phonekey.httpserver.PhoneKeyHttpServer
-import com.bartmr.phonekey.keystore.KeystoreSigner
-import com.bartmr.phonekey.keystore.KeysRepository
+import com.bartmr.phonekey.keys.KeystoreSigner
+import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.settings.AppSettings
 import java.security.KeyStore
 
