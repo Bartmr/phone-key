@@ -2,6 +2,7 @@ package com.bartmr.phonekey.httpserver
 
 import android.util.Base64
 import android.util.Log
+import com.bartmr.phonekey.keys.CommandLock
 import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.keys.KeystoreSigner
 import com.bartmr.phonekey.keys.SignResult
@@ -23,7 +24,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
@@ -31,8 +31,8 @@ class PhoneKeyHttpServer(
     private val repository: KeysRepository,
     private val settings: AppSettings,
     private val signer: KeystoreSigner,
+    private val commandLock: CommandLock,
 ) {
-    private val commandMutex = Mutex()
     private var engine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
     private var runningPort: Int? = null
 
@@ -87,7 +87,7 @@ class PhoneKeyHttpServer(
         }
 
     private suspend fun handleListKeys(call: ApplicationCall) {
-        if (!commandMutex.tryLock()) {
+        if (!commandLock.tryAcquire()) {
             call.respond(HttpStatusCode.Conflict, ErrorResponse("busy"))
             return
         }
@@ -114,12 +114,12 @@ class PhoneKeyHttpServer(
 
             call.respond(ListKeysResponse(keys = keys))
         } finally {
-            commandMutex.unlock()
+            commandLock.release()
         }
     }
 
     private suspend fun handleSign(call: ApplicationCall) {
-        if (!commandMutex.tryLock()) {
+        if (!commandLock.tryAcquire()) {
             call.respond(HttpStatusCode.Conflict)
             return
         }
@@ -170,7 +170,7 @@ class PhoneKeyHttpServer(
                 }
             }
         } finally {
-            commandMutex.unlock()
+            commandLock.release()
         }
     }
 
