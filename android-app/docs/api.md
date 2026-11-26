@@ -117,7 +117,7 @@ The key is selected by the `{id}` path segment, using an ID from `GET /keys`.
 
 The request body is the raw bytes to sign, sent as `application/octet-stream`.
 
-A signing request requires the user to approve it. Allow at least a couple of minutes until timeout.
+A signing request requires the user to approve it. Allow at least a minute until timeout.
 ### Response
 
 `200 OK`
