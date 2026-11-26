@@ -19,16 +19,24 @@ class ApprovalActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // The request id is the only way to find the pending approval, so a missing extra is a
+        // programming error: crash instead of showing a screen that cannot act on anything.
         val requestId = requireNotNull(intent.getStringExtra(EXTRA_REQUEST_ID)) {
             "ApprovalActivity was launched without '$EXTRA_REQUEST_ID'"
         }
+        // Dismiss the notification as soon as the screen is opened. This happens before the
+        // pending lookup so a request that already expired still clears its stale notification
+        // instead of leaving it behind after we finish below.
+        approvalCoordinator.dismissNotification(requestId)
+        // If the request is no longer pending (it timed out or was already answered) there is
+        // nothing to approve, so close immediately rather than showing an unresponsive UI.
         val pending = approvalCoordinator.getPending(requestId) ?: run {
             finish()
             return
         }
-        approvalCoordinator.dismissNotification(requestId)
 
         enableEdgeToEdge()
+        // Render the approval UI; the two actions resolve the pending request and then close.
         setContent {
             PhoneKeyTheme {
                 ApprovalScreen(
@@ -46,6 +54,9 @@ class ApprovalActivity : FragmentActivity() {
             }
         }
 
+        // When the key requires authentication, the stored request already carries a
+        // CryptoObject; prompting here unlocks it so the signature can proceed. Without one,
+        // the in-app approve action is enough.
         pending.cryptoObject?.let { cryptoObject ->
             showBiometricPrompt(requestId, pending, cryptoObject)
         }
