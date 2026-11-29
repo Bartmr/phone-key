@@ -66,7 +66,7 @@ class ApprovalActivity : FragmentActivity() {
         // BiometricPrompt.authenticate() must be invoked while the activity is resumed; calling
         // it in onCreate can fail to display the prompt or throw on some API levels. When the
         // key requires authentication, the stored request already carries a CryptoObject;
-        // prompting here unlocks it so the signature can proceed. Without one, the in-app approve
+        // prompting here unlocks it so the signature can proceed. Without one, the in-app approval
         // action is enough.
         val pendingApproval = pendingApproval ?: return
         if (biometricPromptShown) return
