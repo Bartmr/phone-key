@@ -10,23 +10,32 @@ class ApprovalCoordinator(
 
     suspend fun awaitUserApproval(storedKey: StoredKey): Boolean {
         val request = requests.create(storedKey, cryptoObject = null)
-        notifier.show(request.id, storedKey)
         return try {
-            requests.awaitUserApproval(request)
+            // If the notification cannot be shown (permission denied or notifications disabled)
+            // there is no way for the user to approve, so deny instead of leaking the request or
+            // throwing from notify().
+            if (!notifier.show(request.id, storedKey)) {
+                false
+            } else {
+                requests.awaitUserApproval(request)
+            }
         } finally {
             requests.deny(request.id)
             notifier.cancel(request.id)
         }
     }
 
-    suspend fun awaitAuthentication(
+    suspend fun awaitUserAuthentication(
         storedKey: StoredKey,
         cryptoObject: BiometricPrompt.CryptoObject,
     ): AuthenticationOutcome {
         val request = requests.create(storedKey, cryptoObject)
-        notifier.show(request.id, storedKey)
         return try {
-            requests.awaitAuthentication(request)
+            if (!notifier.show(request.id, storedKey)) {
+                AuthenticationOutcome.Denied
+            } else {
+                requests.awaitAuthentication(request)
+            }
         } finally {
             requests.deny(request.id)
             notifier.cancel(request.id)

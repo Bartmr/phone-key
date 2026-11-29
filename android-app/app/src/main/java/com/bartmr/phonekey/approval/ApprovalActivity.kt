@@ -16,6 +16,10 @@ class ApprovalActivity : FragmentActivity() {
     private val approvalCoordinator: ApprovalCoordinator
         get() = (application as PhoneKeyApplication).approvalCoordinator
 
+    private var requestId: String? = null
+    private var pendingApproval: PendingApproval? = null
+    private var biometricPromptShown = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -24,6 +28,7 @@ class ApprovalActivity : FragmentActivity() {
         val requestId = requireNotNull(intent.getStringExtra(EXTRA_REQUEST_ID)) {
             "ApprovalActivity was launched without '$EXTRA_REQUEST_ID'"
         }
+        this.requestId = requestId
         // Dismiss the notification as soon as the screen is opened. This happens before the
         // pending lookup so a request that already expired still clears its stale notification
         // instead of leaving it behind after we finish below.
@@ -34,6 +39,7 @@ class ApprovalActivity : FragmentActivity() {
             finish()
             return
         }
+        pendingApproval = pending
 
         enableEdgeToEdge()
         // Render the approval UI; the two actions resolve the pending request and then close.
@@ -53,13 +59,21 @@ class ApprovalActivity : FragmentActivity() {
                 )
             }
         }
+    }
 
-        // When the key requires authentication, the stored request already carries a
-        // CryptoObject; prompting here unlocks it so the signature can proceed. Without one,
-        // the in-app approve action is enough.
-        pending.cryptoObject?.let { cryptoObject ->
-            showBiometricPrompt(requestId, pending, cryptoObject)
-        }
+    override fun onResume() {
+        super.onResume()
+        // BiometricPrompt.authenticate() must be invoked while the activity is resumed; calling
+        // it in onCreate can fail to display the prompt or throw on some API levels. When the
+        // key requires authentication, the stored request already carries a CryptoObject;
+        // prompting here unlocks it so the signature can proceed. Without one, the in-app approve
+        // action is enough.
+        val pendingApproval = pendingApproval ?: return
+        if (biometricPromptShown) return
+        val cryptoObject = pendingApproval.cryptoObject ?: return
+        val requestId = requestId ?: return
+        biometricPromptShown = true
+        showBiometricPrompt(requestId, pendingApproval, cryptoObject)
     }
 
     override fun onDestroy() {

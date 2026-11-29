@@ -63,7 +63,7 @@ class KeystoreSigner(
         }
         val crypto = BiometricPrompt.CryptoObject(signature)
 
-        val outcome = approvalCoordinator.awaitAuthentication(storedKey, crypto)
+        val outcome = approvalCoordinator.awaitUserAuthentication(storedKey, crypto)
         val authenticatedSignature = when (outcome) {
             is AuthenticationOutcome.Success ->
                 outcome.result.cryptoObject?.signature

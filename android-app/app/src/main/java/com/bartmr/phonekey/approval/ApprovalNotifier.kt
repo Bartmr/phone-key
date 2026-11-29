@@ -38,7 +38,13 @@ class ApprovalNotifier(
         )
     }
 
-    fun show(requestId: String, storedKey: StoredKey) {
+    fun show(requestId: String, storedKey: StoredKey): Boolean {
+        // Notifications can be unavailable either because the runtime permission is denied
+        // (API 33+) or because the user disabled them in system settings. Posting anyway would
+        // throw SecurityException (API 33+) or silently drop the request, so signal "unable to
+        // show" and let the caller deny the request instead.
+        if (!notificationManager.areNotificationsEnabled()) return false
+
         val id = notificationId(requestId)
         val intent = Intent(appContext, ApprovalActivity::class.java)
             .putExtra(ApprovalActivity.EXTRA_REQUEST_ID, requestId)
@@ -71,6 +77,7 @@ class ApprovalNotifier(
             .build()
 
         notificationManager.notify(id, notification)
+        return true
     }
 
     fun cancel(requestId: String) {
