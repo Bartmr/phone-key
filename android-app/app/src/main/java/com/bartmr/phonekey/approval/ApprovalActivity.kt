@@ -13,45 +13,50 @@ import com.bartmr.phonekey.ui.theme.PhoneKeyTheme
 
 class ApprovalActivity : FragmentActivity() {
 
-    private var approvalRequest: ApprovalRequest? = null
+    private var pendingRequest: ApprovalRequest? = null
     private var biometricPromptShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // The request id is the only way to find the pending approval, so a missing extra is a
+        // The request id is the only way to find the pending approval request, so a missing extra is a
         // programming error: crash instead of showing a screen that cannot act on anything.
         val requestId = requireNotNull(intent.getStringExtra(EXTRA_REQUEST_ID)) {
             "ApprovalActivity was launched without '$EXTRA_REQUEST_ID'"
         }
         // If the request is no longer pending (it timed out or was already answered) there is
         // nothing to approve, so close immediately rather than showing an unresponsive UI.
-        val request = (application as PhoneKeyApplication).approvalRequest
+        val approvalRequest = (application as PhoneKeyApplication).approvalRequest
             ?.takeIf { it.id == requestId }
             ?: run {
                 finish()
                 return
             }
-        approvalRequest = request
         // Dismiss the notification as soon as the screen is opened, before the user acts.
-        request.dismissNotification()
+        when (approvalRequest) {
+            is UserPresenceApprovalRequest -> approvalRequest.dismissNotification()
+            is UserAuthenticationApprovalRequest -> approvalRequest.dismissNotification()
+        }
 
         enableEdgeToEdge()
-        // Render the approval UI; the two actions resolve the pending request and then close.
         setContent {
             PhoneKeyTheme {
-                ApprovalScreen(
-                    keyName = request.storedKey.name,
-                    needsAuthentication = request.cryptoObject != null,
-                    onApprove = {
-                        request.respond(approved = true)
-                        finish()
-                    },
-                    onDeny = {
-                        request.respond(approved = false)
-                        finish()
-                    },
-                )
+                when (approvalRequest) {
+                    is UserPresenceApprovalRequest -> UserPresenceApprovalScreen(
+                        keyName = approvalRequest.storedKey.name,
+                        onApprove = {
+                            approvalRequest.approve()
+                            finish()
+                        },
+                        onDeny = {
+                            approvalRequest.deny()
+                            finish()
+                        },
+                    )
+                    is UserAuthenticationApprovalRequest -> UserAuthenticationApprovalScreen(
+                        keyName = approvalRequest.storedKey.name,
+                    )
+                }
             }
         }
     }
@@ -59,31 +64,14 @@ class ApprovalActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         // BiometricPrompt.authenticate() must be invoked while the activity is resumed; calling
-        // it in onCreate can fail to display the prompt or throw on some API levels. When the
-        // key requires authentication, the stored request already carries a CryptoObject;
-        // prompting here unlocks it so the signature can proceed. Without one, the in-app approval
-        // action is enough.
-        val request = approvalRequest ?: return
+        // it in onCreate can fail to display the prompt or throw on some API levels. Authentication
+        // requests carry a CryptoObject, so prompting here unlocks it and lets the signature
+        // proceed. Approval-only requests are answered directly on screen instead.
+        val request = pendingRequest as? UserAuthenticationApprovalRequest ?: return
+
         if (biometricPromptShown) return
-        val cryptoObject = request.cryptoObject ?: return
         biometricPromptShown = true
-        showBiometricPrompt(request, cryptoObject)
-    }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        // Leaving this screen without responding (back press, task removal) counts as a denial,
-        // so the pending request is released instead of waiting for its timeout. Rotation also
-        // destroys the activity but recreates it, so it must not deny the request.
-        if (!isChangingConfigurations) {
-            approvalRequest?.respond(approved = false)
-        }
-    }
-
-    private fun showBiometricPrompt(
-        request: ApprovalRequest,
-        cryptoObject: BiometricPrompt.CryptoObject,
-    ) {
         val prompt = BiometricPrompt(
             this,
             ContextCompat.getMainExecutor(this),
@@ -100,9 +88,9 @@ class ApprovalActivity : FragmentActivity() {
                     errString: CharSequence,
                 ) {
                     val canceled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
-                        errorCode == BiometricPrompt.ERROR_CANCELED
+                            errorCode == BiometricPrompt.ERROR_CANCELED
                     if (canceled) {
-                        request.respond(approved = false)
+                        request.deny()
                     } else {
                         Log.e(TAG, "Authentication failed ($errorCode): $errString")
                         request.failAuthentication(errorCode, errString.toString())
@@ -116,12 +104,27 @@ class ApprovalActivity : FragmentActivity() {
             .setTitle("Sign with key \"${request.storedKey.name}\"")
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG
-                    or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                        or BiometricManager.Authenticators.DEVICE_CREDENTIAL
             )
             .build()
 
-        prompt.authenticate(promptInfo, cryptoObject)
+        prompt.authenticate(promptInfo, request.cryptoObject)
     }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // Leaving this screen without responding (back press, task removal) counts as a denial,
+        // so the pending request is released instead of waiting for its timeout. Rotation also
+        // destroys the activity but recreates it, so it must not deny the request.
+        if (isChangingConfigurations) return
+        when (val request = pendingRequest) {
+            is UserPresenceApprovalRequest -> request.deny()
+            is UserAuthenticationApprovalRequest -> request.deny()
+            null -> Unit
+        }
+    }
+
+
 
     companion object {
         private const val TAG = "ApprovalActivity"

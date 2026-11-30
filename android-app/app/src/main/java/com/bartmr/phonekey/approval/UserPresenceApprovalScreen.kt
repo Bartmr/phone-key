@@ -18,9 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun ApprovalScreen(
+fun UserPresenceApprovalScreen(
     keyName: String,
-    needsAuthentication: Boolean,
     onApprove: () -> Unit,
     onDeny: () -> Unit,
 ) {
@@ -39,33 +38,27 @@ fun ApprovalScreen(
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = if (needsAuthentication) {
-                    "Authenticate to allow signing with \"$keyName\"."
-                } else {
-                    "Allow this request to sign with \"$keyName\"?"
-                },
+                text = "Allow this request to sign with \"$keyName\"?",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (!needsAuthentication) {
-                Spacer(Modifier.height(32.dp))
-                Button(
-                    onClick = onApprove,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("Approve")
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = onDeny,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) {
-                    Text("Deny")
-                }
+            Spacer(Modifier.height(32.dp))
+            Button(
+                onClick = onApprove,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Approve")
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = onDeny,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("Deny")
             }
         }
     }

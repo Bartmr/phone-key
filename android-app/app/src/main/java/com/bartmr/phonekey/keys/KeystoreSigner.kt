@@ -3,8 +3,10 @@ package com.bartmr.phonekey.keys
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricPrompt
-import com.bartmr.phonekey.approval.ApprovalRequest
+import com.bartmr.phonekey.approval.ApprovalRequestCreationResult
 import com.bartmr.phonekey.approval.AuthenticationOutcome
+import com.bartmr.phonekey.approval.UserAuthenticationApprovalRequest
+import com.bartmr.phonekey.approval.UserPresenceApprovalRequest
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
@@ -27,14 +29,19 @@ sealed class SignResult {
 
     data object Denied : SignResult()
 
+    data object Busy : SignResult()
+
     data object KeyInvalidated : SignResult()
 
     data class Error(val code: Int, val message: String) : SignResult()
 }
 
 class KeystoreSigner(
-    private val createApprovalRequest:
-        (StoredKey, BiometricPrompt.CryptoObject?) -> ApprovalRequest,
+    private val createUserPresenceApprovalRequest:
+        (StoredKey) -> ApprovalRequestCreationResult<UserPresenceApprovalRequest>,
+    private val createUserAuthenticationApprovalRequest:
+        (StoredKey, BiometricPrompt.CryptoObject) ->
+            ApprovalRequestCreationResult<UserAuthenticationApprovalRequest>,
 ) {
 
     fun getPublicKeyBytes(entry: KeyStore.PrivateKeyEntry): ByteArray {
@@ -48,7 +55,10 @@ class KeystoreSigner(
         storedKey: StoredKey,
     ): SignResult {
         if (!storedKey.userAuthenticationRequired) {
-            val request = createApprovalRequest(storedKey, null)
+            val request = when (val created = createUserPresenceApprovalRequest(storedKey)) {
+                is ApprovalRequestCreationResult.Created -> created.request
+                ApprovalRequestCreationResult.Busy -> return SignResult.Busy
+            }
             if (!request.awaitUserApproval()) return SignResult.Denied
 
             val signature = Signature.getInstance(algorithm)
@@ -65,7 +75,12 @@ class KeystoreSigner(
         }
         val crypto = BiometricPrompt.CryptoObject(signature)
 
-        val outcome = createApprovalRequest(storedKey, crypto).awaitAuthentication()
+        val request =
+            when (val created = createUserAuthenticationApprovalRequest(storedKey, crypto)) {
+            is ApprovalRequestCreationResult.Created -> created.request
+            ApprovalRequestCreationResult.Busy -> return SignResult.Busy
+        }
+        val outcome = request.awaitAuthentication()
         val authenticatedSignature = when (outcome) {
             is AuthenticationOutcome.Success ->
                 outcome.result.cryptoObject?.signature
