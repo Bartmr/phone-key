@@ -3,7 +3,7 @@ package com.bartmr.phonekey.keys
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricPrompt
-import com.bartmr.phonekey.approval.ApprovalCoordinator
+import com.bartmr.phonekey.approval.ApprovalRequest
 import com.bartmr.phonekey.approval.AuthenticationOutcome
 import java.security.KeyStore
 import java.security.PrivateKey
@@ -33,7 +33,8 @@ sealed class SignResult {
 }
 
 class KeystoreSigner(
-    private val approvalCoordinator: ApprovalCoordinator,
+    private val createApprovalRequest:
+        (StoredKey, BiometricPrompt.CryptoObject?) -> ApprovalRequest,
 ) {
 
     fun getPublicKeyBytes(entry: KeyStore.PrivateKeyEntry): ByteArray {
@@ -47,7 +48,8 @@ class KeystoreSigner(
         storedKey: StoredKey,
     ): SignResult {
         if (!storedKey.userAuthenticationRequired) {
-            if (!approvalCoordinator.awaitUserApproval(storedKey)) return SignResult.Denied
+            val request = createApprovalRequest(storedKey, null)
+            if (!request.awaitUserApproval()) return SignResult.Denied
 
             val signature = Signature.getInstance(algorithm)
             signature.initSign(privateKey)
@@ -63,7 +65,7 @@ class KeystoreSigner(
         }
         val crypto = BiometricPrompt.CryptoObject(signature)
 
-        val outcome = approvalCoordinator.awaitUserAuthentication(storedKey, crypto)
+        val outcome = createApprovalRequest(storedKey, crypto).awaitAuthentication()
         val authenticatedSignature = when (outcome) {
             is AuthenticationOutcome.Success ->
                 outcome.result.cryptoObject?.signature

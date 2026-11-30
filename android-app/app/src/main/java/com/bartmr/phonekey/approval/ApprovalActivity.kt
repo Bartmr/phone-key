@@ -13,11 +13,7 @@ import com.bartmr.phonekey.ui.theme.PhoneKeyTheme
 
 class ApprovalActivity : FragmentActivity() {
 
-    private val approvalCoordinator: ApprovalCoordinator
-        get() = (application as PhoneKeyApplication).approvalCoordinator
-
-    private var requestId: String? = null
-    private var pendingApproval: PendingApproval? = null
+    private var approvalRequest: ApprovalRequest? = null
     private var biometricPromptShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,32 +24,31 @@ class ApprovalActivity : FragmentActivity() {
         val requestId = requireNotNull(intent.getStringExtra(EXTRA_REQUEST_ID)) {
             "ApprovalActivity was launched without '$EXTRA_REQUEST_ID'"
         }
-        this.requestId = requestId
-        // Dismiss the notification as soon as the screen is opened. This happens before the
-        // pending lookup so a request that already expired still clears its stale notification
-        // instead of leaving it behind after we finish below.
-        approvalCoordinator.dismissNotification(requestId)
         // If the request is no longer pending (it timed out or was already answered) there is
         // nothing to approve, so close immediately rather than showing an unresponsive UI.
-        val pending = approvalCoordinator.getPending(requestId) ?: run {
-            finish()
-            return
-        }
-        pendingApproval = pending
+        val request = (application as PhoneKeyApplication).approvalRequest
+            ?.takeIf { it.id == requestId }
+            ?: run {
+                finish()
+                return
+            }
+        approvalRequest = request
+        // Dismiss the notification as soon as the screen is opened, before the user acts.
+        request.dismissNotification()
 
         enableEdgeToEdge()
         // Render the approval UI; the two actions resolve the pending request and then close.
         setContent {
             PhoneKeyTheme {
                 ApprovalScreen(
-                    keyName = pending.storedKey.name,
-                    needsAuthentication = pending.cryptoObject != null,
+                    keyName = request.storedKey.name,
+                    needsAuthentication = request.cryptoObject != null,
                     onApprove = {
-                        approvalCoordinator.respond(requestId, approved = true)
+                        request.respond(approved = true)
                         finish()
                     },
                     onDeny = {
-                        approvalCoordinator.respond(requestId, approved = false)
+                        request.respond(approved = false)
                         finish()
                     },
                 )
@@ -68,12 +63,11 @@ class ApprovalActivity : FragmentActivity() {
         // key requires authentication, the stored request already carries a CryptoObject;
         // prompting here unlocks it so the signature can proceed. Without one, the in-app approval
         // action is enough.
-        val pendingApproval = pendingApproval ?: return
+        val request = approvalRequest ?: return
         if (biometricPromptShown) return
-        val cryptoObject = pendingApproval.cryptoObject ?: return
-        val requestId = requestId ?: return
+        val cryptoObject = request.cryptoObject ?: return
         biometricPromptShown = true
-        showBiometricPrompt(requestId, pendingApproval, cryptoObject)
+        showBiometricPrompt(request, cryptoObject)
     }
 
     override fun onDestroy() {
@@ -82,14 +76,12 @@ class ApprovalActivity : FragmentActivity() {
         // so the pending request is released instead of waiting for its timeout. Rotation also
         // destroys the activity but recreates it, so it must not deny the request.
         if (!isChangingConfigurations) {
-            val requestId = intent.getStringExtra(EXTRA_REQUEST_ID) ?: return
-            approvalCoordinator.respond(requestId, approved = false)
+            approvalRequest?.respond(approved = false)
         }
     }
 
     private fun showBiometricPrompt(
-        requestId: String,
-        pending: PendingApproval,
+        request: ApprovalRequest,
         cryptoObject: BiometricPrompt.CryptoObject,
     ) {
         val prompt = BiometricPrompt(
@@ -99,7 +91,7 @@ class ApprovalActivity : FragmentActivity() {
                 override fun onAuthenticationSucceeded(
                     result: BiometricPrompt.AuthenticationResult,
                 ) {
-                    approvalCoordinator.completeAuthentication(requestId, result)
+                    request.completeAuthentication(result)
                     finish()
                 }
 
@@ -110,10 +102,10 @@ class ApprovalActivity : FragmentActivity() {
                     val canceled = errorCode == BiometricPrompt.ERROR_USER_CANCELED ||
                         errorCode == BiometricPrompt.ERROR_CANCELED
                     if (canceled) {
-                        approvalCoordinator.respond(requestId, approved = false)
+                        request.respond(approved = false)
                     } else {
                         Log.e(TAG, "Authentication failed ($errorCode): $errString")
-                        approvalCoordinator.failAuthentication(requestId, errorCode, errString.toString())
+                        request.failAuthentication(errorCode, errString.toString())
                     }
                     finish()
                 }
@@ -121,7 +113,7 @@ class ApprovalActivity : FragmentActivity() {
         )
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Sign with key \"${pending.storedKey.name}\"")
+            .setTitle("Sign with key \"${request.storedKey.name}\"")
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG
                     or BiometricManager.Authenticators.DEVICE_CREDENTIAL

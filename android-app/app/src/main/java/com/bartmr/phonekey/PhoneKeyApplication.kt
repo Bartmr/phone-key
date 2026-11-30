@@ -1,12 +1,12 @@
 package com.bartmr.phonekey
 
 import android.app.Application
-import com.bartmr.phonekey.approval.ApprovalCoordinator
-import com.bartmr.phonekey.approval.ApprovalNotifier
-import com.bartmr.phonekey.approval.ApprovalRequests
+import androidx.biometric.BiometricPrompt
+import com.bartmr.phonekey.approval.ApprovalRequest
 import com.bartmr.phonekey.httpserver.PhoneKeyHttpServer
 import com.bartmr.phonekey.keys.KeystoreSigner
 import com.bartmr.phonekey.keys.KeysRepository
+import com.bartmr.phonekey.keys.StoredKey
 import com.bartmr.phonekey.settings.AppSettings
 import kotlinx.coroutines.sync.Mutex
 import java.security.KeyStore
@@ -18,7 +18,7 @@ class PhoneKeyApplication : Application() {
         private set
     lateinit var httpServer: PhoneKeyHttpServer
         private set
-    lateinit var approvalCoordinator: ApprovalCoordinator
+    var approvalRequest: ApprovalRequest? = null
         private set
 
     override fun onCreate() {
@@ -28,12 +28,7 @@ class PhoneKeyApplication : Application() {
         repository = KeysRepository(applicationContext, keyStore)
         settings = AppSettings(applicationContext)
         val commandMutex = Mutex()
-        val approvalRequests = ApprovalRequests()
-        val approvalNotifier = ApprovalNotifier(applicationContext) { requestId ->
-            approvalRequests.respond(requestId, approved = false)
-        }
-        approvalCoordinator = ApprovalCoordinator(approvalRequests, approvalNotifier)
-        val keystoreSigner = KeystoreSigner(approvalCoordinator)
+        val keystoreSigner = KeystoreSigner(::createApprovalRequest)
         httpServer = PhoneKeyHttpServer(
             repository = repository,
             settings = settings,
@@ -41,5 +36,20 @@ class PhoneKeyApplication : Application() {
             commandMutex = commandMutex,
         )
         httpServer.start()
+    }
+
+    fun createApprovalRequest(
+        storedKey: StoredKey,
+        cryptoObject: BiometricPrompt.CryptoObject?,
+    ): ApprovalRequest {
+        check(approvalRequest == null) { "An approval request is already pending" }
+        return ApprovalRequest(
+            context = applicationContext,
+            storedKey = storedKey,
+            cryptoObject = cryptoObject,
+            onFinished = { finished ->
+                if (approvalRequest === finished) approvalRequest = null
+            },
+        ).also { approvalRequest = it }
     }
 }
