@@ -13,9 +13,7 @@ import androidx.core.content.ContextCompat
 import com.bartmr.phonekey.R
 
 /**
- * Notification that asks the user to approve a signing request for [keyName]. It is shared by
- * [UserPresenceApprovalRequest] and [UserAuthenticationApprovalRequest] so both present the same
- * channel, copy, and dismissal handling.
+ * Notification that asks the user to approve a request to use a key.
  */
 internal class ApprovalNotification(
     context: Context,
@@ -30,7 +28,7 @@ internal class ApprovalNotification(
 
     private val dismissalReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (intent.getStringExtra(EXTRA_REQUEST_ID) != requestId) return
+            if (intent.getStringExtra(EXTRA_DISMISSED_REQUEST_ID) != requestId) return
             onDismissed()
         }
     }
@@ -54,13 +52,13 @@ internal class ApprovalNotification(
         receiverRegistered = true
 
         val notificationId = notificationId(requestId)
-        val intent = Intent(appContext, ApprovalActivity::class.java)
-            .putExtra(ApprovalActivity.EXTRA_REQUEST_ID, requestId)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pendingIntent = PendingIntent.getActivity(
+
+        val contentIntent = PendingIntent.getActivity(
             appContext,
             notificationId,
-            intent,
+            Intent(appContext, ApprovalActivity::class.java)
+                .putExtra(ApprovalActivity.EXTRA_REQUEST_ID, requestId)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
         )
         val deleteIntent = PendingIntent.getBroadcast(
@@ -68,7 +66,7 @@ internal class ApprovalNotification(
             notificationId,
             Intent(ACTION_NOTIFICATION_DISMISSED)
                 .setPackage(appContext.packageName)
-                .putExtra(EXTRA_REQUEST_ID, requestId),
+                .putExtra(EXTRA_DISMISSED_REQUEST_ID, requestId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
         )
 
@@ -78,7 +76,7 @@ internal class ApprovalNotification(
             .setContentTitle("Signing requested")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setContentIntent(pendingIntent)
+            .setContentIntent(contentIntent)
             .setDeleteIntent(deleteIntent)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -103,7 +101,7 @@ internal class ApprovalNotification(
     private fun createChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Signing approvals",
+            "Approvals",
             NotificationManager.IMPORTANCE_HIGH,
         )
         (appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
@@ -111,10 +109,11 @@ internal class ApprovalNotification(
     }
 
     private companion object {
-        const val CHANNEL_ID = "signing_approvals"
+        const val CHANNEL_ID = "approvals"
         const val ACTION_NOTIFICATION_DISMISSED =
             "com.bartmr.phonekey.approval.NOTIFICATION_DISMISSED"
-        const val EXTRA_REQUEST_ID = "com.bartmr.phonekey.approval.request_id"
+        const val EXTRA_DISMISSED_REQUEST_ID =
+            "com.bartmr.phonekey.approval.dismissed_request_id"
 
         fun notificationId(requestId: String): Int = requestId.hashCode()
     }
