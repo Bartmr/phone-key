@@ -124,26 +124,6 @@ fun CreateKeyForm(
 
     var name by remember { mutableStateOf("") }
     var nameTouched by remember { mutableStateOf(false) }
-    var selectedAlgorithm by remember { mutableStateOf(KeyProperties.KEY_ALGORITHM_EC) }
-    var selectedKeySize by remember { mutableStateOf(256) }
-    var selectedPurposes by remember { mutableStateOf(KeyProperties.PURPOSE_SIGN) }
-    var selectedDigests by remember { mutableStateOf(listOf(KeyProperties.DIGEST_SHA256)) }
-    var selectedEncryptionPaddings by remember { mutableStateOf(emptyList<String>()) }
-    var selectedSignaturePaddings by remember { mutableStateOf(emptyList<String>()) }
-    var selectedBlockModes by remember { mutableStateOf(emptyList<String>()) }
-    var userAuthRequired by remember { mutableStateOf(false) }
-    var authValiditySeconds by remember { mutableStateOf("0") }
-    val authValidityError = if (!userAuthRequired) {
-        null
-    } else {
-        val seconds = authValiditySeconds.toLongOrNull()
-        when {
-            authValiditySeconds.isEmpty() -> "Enter a number"
-            seconds == null -> "Enter a valid number"
-            seconds > Int.MAX_VALUE -> "Value is too large"
-            else -> null
-        }
-    }
     val nameError = if (name.trim().isEmpty()) "Name must not be empty" else null
     val visibleNameError = nameError.takeIf { nameTouched }
 
@@ -154,6 +134,7 @@ fun CreateKeyForm(
         KeyProperties.KEY_ALGORITHM_HMAC_SHA256 to "HMAC",
     )
     val algorithms = algorithmLabels.keys.toList()
+    var selectedAlgorithm by remember { mutableStateOf(KeyProperties.KEY_ALGORITHM_EC) }
 
     val keySizes: List<Int> = when (selectedAlgorithm) {
         KeyProperties.KEY_ALGORITHM_RSA -> listOf(2048, 3072, 4096)
@@ -161,6 +142,7 @@ fun CreateKeyForm(
         KeyProperties.KEY_ALGORITHM_AES -> listOf(128, 192, 256)
         else -> listOf(128, 160, 224, 256, 384, 512)
     }
+    var selectedKeySize by remember { mutableStateOf(256) }
 
     val availablePurposes: List<Pair<Int, String>> = when (selectedAlgorithm) {
         KeyProperties.KEY_ALGORITHM_RSA -> PURPOSE_DISPLAY_NAMES.toList()
@@ -174,30 +156,63 @@ fun CreateKeyForm(
             it == KeyProperties.PURPOSE_SIGN
         }.toList()
     }
+    var selectedPurposes by remember { mutableStateOf(KeyProperties.PURPOSE_SIGN) }
+
+    val showDigests = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_EC ||
+            selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA
+    var selectedDigests by remember { mutableStateOf(listOf(KeyProperties.DIGEST_SHA256)) }
 
     val showPaddings = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA ||
             selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
-    val showSignaturePaddings = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
-            (selectedPurposes and (KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)) != 0
-    val showDigests = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_EC ||
-            selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA
-    val showBlockModes = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
-
-    val requiresBlockMode = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
     val requiresEncryptionPadding = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES ||
             (selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
                     (selectedPurposes and (KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)) != 0)
+    var selectedEncryptionPaddings by remember { mutableStateOf(emptyList<String>()) }
+
+    val showSignaturePaddings = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
+            (selectedPurposes and (KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)) != 0
     val requiresSignaturePadding = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
             (selectedPurposes and (KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)) != 0
-    val specError = when {
-        selectedPurposes == 0 -> "Select at least one purpose"
-        requiresBlockMode && selectedBlockModes.isEmpty() -> "Select at least one block mode"
-        requiresEncryptionPadding && selectedEncryptionPaddings.isEmpty() ->
-            "Select at least one encryption padding"
-        requiresSignaturePadding && selectedSignaturePaddings.isEmpty() ->
-            "Select at least one signature padding"
-        else -> null
+    var selectedSignaturePaddings by remember { mutableStateOf(emptyList<String>()) }
+
+    val requiresBlockMode = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
+    val showBlockModes = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
+    var selectedBlockModes by remember { mutableStateOf(emptyList<String>()) }
+
+    var userAuthRequired by remember { mutableStateOf(false) }
+    var authValiditySeconds by remember { mutableStateOf("0") }
+    val authValidityError = if (!userAuthRequired) {
+        null
+    } else {
+        val seconds = authValiditySeconds.toLongOrNull()
+        when {
+            authValiditySeconds.isEmpty() -> "Enter a number"
+            seconds == null -> "Enter a valid number"
+            seconds > Int.MAX_VALUE -> "Value is too large"
+            else -> null
+        }
     }
+
+    val selectedPurposesError =
+        if (selectedPurposes == 0) "Select at least one purpose" else null
+    val blockModeError =
+        if (requiresBlockMode && selectedBlockModes.isEmpty()) {
+            "Select at least one block mode"
+        } else {
+            null
+        }
+    val encryptionPaddingError =
+        if (requiresEncryptionPadding && selectedEncryptionPaddings.isEmpty()) {
+            "Select at least one encryption padding"
+        } else {
+            null
+        }
+    val signaturePaddingError =
+        if (requiresSignaturePadding && selectedSignaturePaddings.isEmpty()) {
+            "Select at least one signature padding"
+        } else {
+            null
+        }
 
     Spacer(Modifier.height(16.dp))
 
@@ -454,6 +469,13 @@ fun CreateKeyForm(
         )
     }
 
+    val specError = listOfNotNull(
+        selectedPurposesError,
+        blockModeError,
+        encryptionPaddingError,
+        signaturePaddingError,
+    ).firstOrNull()
+
     if (specError != null) {
         Spacer(Modifier.height(8.dp))
         Text(
@@ -466,7 +488,7 @@ fun CreateKeyForm(
     Spacer(Modifier.height(24.dp))
 
     Button(
-        enabled = nameError == null && authValidityError == null && specError == null,
+        enabled = nameError == null && authValidityError == null && visibleSpecError == null,
         onClick = {
             val newKeySpec = NewKeySpec(
                 name = name.trim(),
