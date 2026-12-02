@@ -143,6 +143,11 @@ fun CreateKeyForm(
     repository: KeysRepository,
     onKeyCreated: () -> Unit,
 ) {
+    var name by remember { mutableStateOf("") }
+    var nameTouched by remember { mutableStateOf(false) }
+    val nameError = if (name.trim().isEmpty()) "Name must not be empty" else null
+    val visibleNameError = nameError.takeIf { nameTouched }
+
     val algorithmLabels = mapOf(
         KeyProperties.KEY_ALGORITHM_EC to "EC",
         KeyProperties.KEY_ALGORITHM_RSA to "RSA",
@@ -152,11 +157,6 @@ fun CreateKeyForm(
     val algorithms = algorithmLabels.keys.toList()
     var selectedAlgorithm by remember { mutableStateOf(KeyProperties.KEY_ALGORITHM_EC) }
     val initialDefaults = algorithmDefaults(selectedAlgorithm)
-
-    var name by remember { mutableStateOf("") }
-    var nameTouched by remember { mutableStateOf(false) }
-    val nameError = if (name.trim().isEmpty()) "Name must not be empty" else null
-    val visibleNameError = nameError.takeIf { nameTouched }
 
     val keySizes: List<Int> = when (selectedAlgorithm) {
         KeyProperties.KEY_ALGORITHM_RSA -> listOf(2048, 3072, 4096)
@@ -253,6 +253,21 @@ fun CreateKeyForm(
 
     Spacer(Modifier.height(16.dp))
 
+    OutlinedTextField(
+        value = name,
+        onValueChange = {
+            name = it
+            nameTouched = true
+        },
+        label = { Text("Name") },
+        isError = visibleNameError != null,
+        supportingText = visibleNameError?.let { { Text(it) } },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    Spacer(Modifier.height(16.dp))
+
     Text("Algorithm", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(8.dp))
     SingleChoiceSegmentedButtonRow {
@@ -275,21 +290,6 @@ fun CreateKeyForm(
             }
         }
     }
-
-    Spacer(Modifier.height(16.dp))
-
-    OutlinedTextField(
-        value = name,
-        onValueChange = {
-            name = it
-            nameTouched = true
-        },
-        label = { Text("Name") },
-        isError = visibleNameError != null,
-        supportingText = visibleNameError?.let { { Text(it) } },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
 
     Spacer(Modifier.height(16.dp))
 
