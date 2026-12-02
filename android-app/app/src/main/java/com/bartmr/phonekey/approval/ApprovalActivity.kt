@@ -9,6 +9,8 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.bartmr.phonekey.PhoneKeyApplication
+import com.bartmr.phonekey.approval.ui.UserAuthenticationApprovalScreen
+import com.bartmr.phonekey.approval.ui.UserPresenceApprovalScreen
 import com.bartmr.phonekey.ui.theme.PhoneKeyTheme
 
 class ApprovalActivity : FragmentActivity() {

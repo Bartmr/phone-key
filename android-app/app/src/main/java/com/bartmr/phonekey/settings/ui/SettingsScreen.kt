@@ -1,4 +1,4 @@
-package com.bartmr.phonekey.main
+package com.bartmr.phonekey.settings.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer

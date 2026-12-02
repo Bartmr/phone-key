@@ -1,4 +1,4 @@
-package com.bartmr.phonekey.approval
+package com.bartmr.phonekey.approval.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

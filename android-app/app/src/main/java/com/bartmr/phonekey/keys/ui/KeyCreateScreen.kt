@@ -1,4 +1,4 @@
-package com.bartmr.phonekey.main
+package com.bartmr.phonekey.keys.ui
 
 import android.app.KeyguardManager
 import android.content.Context
