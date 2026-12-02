@@ -4,9 +4,8 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.biometric.BiometricPrompt
 import com.bartmr.phonekey.approval.ApprovalRequestCreationResult
+import com.bartmr.phonekey.approval.ApprovalRequestSlot
 import com.bartmr.phonekey.approval.AuthenticationOutcome
-import com.bartmr.phonekey.approval.UserAuthenticationApprovalRequest
-import com.bartmr.phonekey.approval.UserPresenceApprovalRequest
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
@@ -37,11 +36,7 @@ sealed class SignResult {
 }
 
 class KeystoreSigner(
-    private val createUserPresenceApprovalRequest:
-        (StoredKey) -> ApprovalRequestCreationResult<UserPresenceApprovalRequest>,
-    private val createUserAuthenticationApprovalRequest:
-        (StoredKey, BiometricPrompt.CryptoObject) ->
-            ApprovalRequestCreationResult<UserAuthenticationApprovalRequest>,
+    private val approvalRequestSlot: ApprovalRequestSlot,
 ) {
 
     fun getPublicKeyBytes(entry: KeyStore.PrivateKeyEntry): ByteArray {
@@ -55,7 +50,9 @@ class KeystoreSigner(
         storedKey: StoredKey,
     ): SignResult {
         if (!storedKey.userAuthenticationRequired) {
-            val request = when (val created = createUserPresenceApprovalRequest(storedKey)) {
+            val request = when (
+                val created = approvalRequestSlot.createUserPresenceApprovalRequest(storedKey)
+            ) {
                 is ApprovalRequestCreationResult.Created -> created.request
                 ApprovalRequestCreationResult.Busy -> return SignResult.Busy
             }
@@ -75,8 +72,12 @@ class KeystoreSigner(
         }
         val crypto = BiometricPrompt.CryptoObject(signature)
 
-        val request =
-            when (val created = createUserAuthenticationApprovalRequest(storedKey, crypto)) {
+        val request = when (
+            val created = approvalRequestSlot.createUserAuthenticationApprovalRequest(
+                storedKey,
+                crypto,
+            )
+        ) {
             is ApprovalRequestCreationResult.Created -> created.request
             ApprovalRequestCreationResult.Busy -> return SignResult.Busy
         }

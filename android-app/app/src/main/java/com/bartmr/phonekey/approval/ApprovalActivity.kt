@@ -28,7 +28,7 @@ class ApprovalActivity : FragmentActivity() {
         }
         // If the request is no longer pending (it timed out or was already answered) there is
         // nothing to approve, so close immediately rather than showing an unresponsive UI.
-        val approvalRequest = (application as PhoneKeyApplication).approvalRequest
+        val approvalRequest = (application as PhoneKeyApplication).approvalRequestSlot.approvalRequest
             ?.takeIf { it.id == requestId }
             ?: run {
                 finish()
