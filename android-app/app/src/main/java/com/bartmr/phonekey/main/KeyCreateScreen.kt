@@ -59,46 +59,6 @@ import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.keys.PURPOSE_DISPLAY_NAMES
 import com.bartmr.phonekey.keys.SIGNATURE_PADDING_DISPLAY_NAMES
 
-private data class KeySpecDefaults(
-    val keySize: Int,
-    val purposes: Int,
-    val digests: List<String>,
-    val encryptionPaddings: List<String>,
-    val signaturePaddings: List<String>,
-    val blockModes: List<String>,
-)
-
-private fun keySpecDefaults(algorithm: String): KeySpecDefaults = KeySpecDefaults(
-    keySize = when (algorithm) {
-        KeyProperties.KEY_ALGORITHM_RSA -> 2048
-        KeyProperties.KEY_ALGORITHM_EC -> 256
-        KeyProperties.KEY_ALGORITHM_AES -> 256
-        else -> 256
-    },
-    purposes = when (algorithm) {
-        KeyProperties.KEY_ALGORITHM_AES -> KeyProperties.PURPOSE_ENCRYPT
-        else -> KeyProperties.PURPOSE_SIGN
-    },
-    digests = when (algorithm) {
-        KeyProperties.KEY_ALGORITHM_EC,
-        KeyProperties.KEY_ALGORITHM_RSA -> listOf(KeyProperties.DIGEST_SHA256)
-        else -> emptyList()
-    },
-    encryptionPaddings = when (algorithm) {
-        KeyProperties.KEY_ALGORITHM_RSA -> listOf(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
-        KeyProperties.KEY_ALGORITHM_AES -> listOf(KeyProperties.ENCRYPTION_PADDING_NONE)
-        else -> emptyList()
-    },
-    signaturePaddings = when (algorithm) {
-        KeyProperties.KEY_ALGORITHM_RSA -> listOf(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
-        else -> emptyList()
-    },
-    blockModes = when (algorithm) {
-        KeyProperties.KEY_ALGORITHM_AES -> listOf(KeyProperties.BLOCK_MODE_GCM)
-        else -> emptyList()
-    },
-)
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KeyCreateScreen(
@@ -156,7 +116,6 @@ fun CreateKeyForm(
     )
     val algorithms = algorithmLabels.keys.toList()
     var selectedAlgorithm by remember { mutableStateOf(KeyProperties.KEY_ALGORITHM_EC) }
-    val initialKeySpecDefaults = keySpecDefaults(selectedAlgorithm)
 
     val keySizes: List<Int> = when (selectedAlgorithm) {
         KeyProperties.KEY_ALGORITHM_RSA -> listOf(2048, 3072, 4096)
@@ -164,7 +123,16 @@ fun CreateKeyForm(
         KeyProperties.KEY_ALGORITHM_AES -> listOf(128, 192, 256)
         else -> listOf(128, 160, 224, 256, 384, 512)
     }
-    var selectedKeySize by remember { mutableStateOf(initialKeySpecDefaults.keySize) }
+    var selectedKeySize by remember(selectedAlgorithm) {
+        mutableStateOf(
+            when (selectedAlgorithm) {
+                KeyProperties.KEY_ALGORITHM_RSA -> 2048
+                KeyProperties.KEY_ALGORITHM_EC -> 256
+                KeyProperties.KEY_ALGORITHM_AES -> 256
+                else -> 256
+            },
+        )
+    }
 
     val availablePurposes: List<Pair<Int, String>> = when (selectedAlgorithm) {
         KeyProperties.KEY_ALGORITHM_RSA -> PURPOSE_DISPLAY_NAMES.toList()
@@ -178,19 +146,42 @@ fun CreateKeyForm(
             it == KeyProperties.PURPOSE_SIGN
         }.toList()
     }
-    var selectedPurposes by remember { mutableStateOf(initialKeySpecDefaults.purposes) }
+    var selectedPurposes by remember(selectedAlgorithm) {
+        mutableStateOf(
+            when (selectedAlgorithm) {
+                KeyProperties.KEY_ALGORITHM_AES -> KeyProperties.PURPOSE_ENCRYPT
+                else -> KeyProperties.PURPOSE_SIGN
+            },
+        )
+    }
     val selectedPurposesError =
         if (selectedPurposes == 0) "Select at least one purpose" else null
 
     val showDigests = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_EC ||
             selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA
-    var selectedDigests by remember { mutableStateOf(initialKeySpecDefaults.digests) }
+    var selectedDigests by remember(selectedAlgorithm) {
+        mutableStateOf(
+            when (selectedAlgorithm) {
+                KeyProperties.KEY_ALGORITHM_EC,
+                KeyProperties.KEY_ALGORITHM_RSA -> listOf(KeyProperties.DIGEST_SHA256)
+                else -> emptyList()
+            },
+        )
+    }
 
     val showSignaturePaddings = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
             (selectedPurposes and (KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)) != 0
     val requiresSignaturePadding = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
             (selectedPurposes and (KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)) != 0
-    var selectedSignaturePaddings by remember { mutableStateOf(initialKeySpecDefaults.signaturePaddings) }
+    var selectedSignaturePaddings by remember(selectedAlgorithm) {
+        mutableStateOf(
+            when (selectedAlgorithm) {
+                KeyProperties.KEY_ALGORITHM_RSA ->
+                    listOf(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
+                else -> emptyList()
+            },
+        )
+    }
     val signaturePaddingError =
         if (requiresSignaturePadding && selectedSignaturePaddings.isEmpty()) {
             "Select at least one signature padding"
@@ -200,7 +191,14 @@ fun CreateKeyForm(
 
     val requiresBlockMode = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
     val showBlockModes = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
-    var selectedBlockModes by remember { mutableStateOf(initialKeySpecDefaults.blockModes) }
+    var selectedBlockModes by remember(selectedAlgorithm) {
+        mutableStateOf(
+            when (selectedAlgorithm) {
+                KeyProperties.KEY_ALGORITHM_AES -> listOf(KeyProperties.BLOCK_MODE_GCM)
+                else -> emptyList()
+            },
+        )
+    }
     val blockModeError =
         if (requiresBlockMode && selectedBlockModes.isEmpty()) {
             "Select at least one block mode"
@@ -213,7 +211,17 @@ fun CreateKeyForm(
     val requiresEncryptionPadding = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES ||
             (selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
                     (selectedPurposes and (KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)) != 0)
-    var selectedEncryptionPaddings by remember { mutableStateOf(initialKeySpecDefaults.encryptionPaddings) }
+    var selectedEncryptionPaddings by remember(selectedAlgorithm) {
+        mutableStateOf(
+            when (selectedAlgorithm) {
+                KeyProperties.KEY_ALGORITHM_RSA ->
+                    listOf(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
+                KeyProperties.KEY_ALGORITHM_AES ->
+                    listOf(KeyProperties.ENCRYPTION_PADDING_NONE)
+                else -> emptyList()
+            },
+        )
+    }
     val encryptionPaddingError =
         if (requiresEncryptionPadding && selectedEncryptionPaddings.isEmpty()) {
             "Select at least one encryption padding"
@@ -274,16 +282,7 @@ fun CreateKeyForm(
         algorithms.forEachIndexed { index, algo ->
             SegmentedButton(
                 selected = selectedAlgorithm == algo,
-                onClick = {
-                    val newKeySpecDefaults = keySpecDefaults(algo)
-                    selectedAlgorithm = algo
-                    selectedKeySize = newKeySpecDefaults.keySize
-                    selectedPurposes = newKeySpecDefaults.purposes
-                    selectedDigests = newKeySpecDefaults.digests
-                    selectedEncryptionPaddings = newKeySpecDefaults.encryptionPaddings
-                    selectedSignaturePaddings = newKeySpecDefaults.signaturePaddings
-                    selectedBlockModes = newKeySpecDefaults.blockModes
-                },
+                onClick = { selectedAlgorithm = algo },
                 shape = SegmentedButtonDefaults.itemShape(index, algorithms.size),
             ) {
                 Text(algorithmLabels[algo] ?: algo)
