@@ -1,4 +1,4 @@
-package com.bartmr.phonekey
+package com.bartmr.phonekey.main
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -15,13 +15,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.bartmr.phonekey.PhoneKeyApplication
 import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.settings.AppSettings
 import com.bartmr.phonekey.ui.theme.PhoneKeyTheme
-import com.bartmr.phonekey.main.KeyListScreen
-import com.bartmr.phonekey.main.KeyCreateScreen
-import com.bartmr.phonekey.main.KeyDetailScreen
-import com.bartmr.phonekey.main.SettingsScreen
 
 class MainActivity : AppCompatActivity() {
 
