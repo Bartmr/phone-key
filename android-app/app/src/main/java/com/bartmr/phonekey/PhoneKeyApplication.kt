@@ -1,15 +1,16 @@
 package com.bartmr.phonekey
 
-import android.app.Activity
 import android.app.Application
-import android.os.Bundle
-import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricPrompt
+import com.bartmr.phonekey.approval.ApprovalRequest
+import com.bartmr.phonekey.approval.ApprovalRequestCreationResult
+import com.bartmr.phonekey.approval.UserAuthenticationApprovalRequest
+import com.bartmr.phonekey.approval.UserPresenceApprovalRequest
 import com.bartmr.phonekey.httpserver.PhoneKeyHttpServer
 import com.bartmr.phonekey.keys.KeystoreSigner
 import com.bartmr.phonekey.keys.KeysRepository
-import com.bartmr.phonekey.keys.UserPresence
+import com.bartmr.phonekey.keys.StoredKey
 import com.bartmr.phonekey.settings.AppSettings
-import java.lang.ref.WeakReference
 import java.security.KeyStore
 
 class PhoneKeyApplication : Application() {
@@ -20,51 +21,66 @@ class PhoneKeyApplication : Application() {
     lateinit var httpServer: PhoneKeyHttpServer
         private set
 
-    private var currentActivity = WeakReference<FragmentActivity>(null)
+    @Volatile
+    var approvalRequest: ApprovalRequest? = null
+        private set
+
+    private val pendingLock = Any()
 
     override fun onCreate() {
         super.onCreate()
 
-        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityResumed(activity: Activity) {
-                if (activity is FragmentActivity) {
-                    currentActivity = WeakReference(activity)
-                }
-            }
-
-            override fun onActivityPaused(activity: Activity) {
-                if (currentActivity.get() === activity) {
-                    currentActivity = WeakReference(null)
-                }
-            }
-
-            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-            override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityStopped(activity: Activity) {
-                if (currentActivity.get() === activity) {
-                    currentActivity = WeakReference(null)
-                }
-            }
-
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
-            override fun onActivityDestroyed(activity: Activity) {
-                if (currentActivity.get() === activity) {
-                    currentActivity = WeakReference(null)
-                }
-            }
-        })
-
         val keyStore = KeyStore.getInstance("AndroidKeyStore").also { it.load(null) }
         repository = KeysRepository(applicationContext, keyStore)
         settings = AppSettings(applicationContext)
-        val userPresence = UserPresence()
-        val keystoreSigner = KeystoreSigner(userPresence)
+        val keystoreSigner = KeystoreSigner(
+            createUserPresenceApprovalRequest = ::createUserPresenceApprovalRequest,
+            createUserAuthenticationApprovalRequest = ::createUserAuthenticationApprovalRequest,
+        )
         httpServer = PhoneKeyHttpServer(
             repository = repository,
             settings = settings,
             signer = keystoreSigner,
-            getCurrentActivity = { currentActivity.get() },
         )
         httpServer.start()
+    }
+
+    fun createUserPresenceApprovalRequest(
+        storedKey: StoredKey,
+    ): ApprovalRequestCreationResult<UserPresenceApprovalRequest> =
+        register {
+            UserPresenceApprovalRequest(
+                context = applicationContext,
+                storedKey = storedKey,
+                onFinished = ::onRequestFinished,
+            )
+        }
+
+    fun createUserAuthenticationApprovalRequest(
+        storedKey: StoredKey,
+        cryptoObject: BiometricPrompt.CryptoObject,
+    ): ApprovalRequestCreationResult<UserAuthenticationApprovalRequest> =
+        register {
+            UserAuthenticationApprovalRequest(
+                context = applicationContext,
+                storedKey = storedKey,
+                cryptoObject = cryptoObject,
+                onFinished = ::onRequestFinished,
+            )
+        }
+
+    private fun <T : ApprovalRequest> register(create: () -> T): ApprovalRequestCreationResult<T> =
+        synchronized(pendingLock) {
+            if (approvalRequest != null) {
+                ApprovalRequestCreationResult.Busy
+            } else {
+                ApprovalRequestCreationResult.Created(create().also { approvalRequest = it })
+            }
+        }
+
+    private fun onRequestFinished(request: ApprovalRequest) {
+        synchronized(pendingLock) {
+            if (approvalRequest === request) approvalRequest = null
+        }
     }
 }

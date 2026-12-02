@@ -2,15 +2,14 @@ package com.bartmr.phonekey.keys
 
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
-import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
-import kotlinx.coroutines.suspendCancellableCoroutine
+import com.bartmr.phonekey.approval.ApprovalRequestCreationResult
+import com.bartmr.phonekey.approval.AuthenticationOutcome
+import com.bartmr.phonekey.approval.UserAuthenticationApprovalRequest
+import com.bartmr.phonekey.approval.UserPresenceApprovalRequest
 import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
-import kotlin.coroutines.resume
 
 sealed class SignResult {
     data class Success(val signature: ByteArray) : SignResult() {
@@ -30,13 +29,19 @@ sealed class SignResult {
 
     data object Denied : SignResult()
 
+    data object Busy : SignResult()
+
     data object KeyInvalidated : SignResult()
 
     data class Error(val code: Int, val message: String) : SignResult()
 }
 
 class KeystoreSigner(
-    private val userPresence: UserPresence,
+    private val createUserPresenceApprovalRequest:
+        (StoredKey) -> ApprovalRequestCreationResult<UserPresenceApprovalRequest>,
+    private val createUserAuthenticationApprovalRequest:
+        (StoredKey, BiometricPrompt.CryptoObject) ->
+            ApprovalRequestCreationResult<UserAuthenticationApprovalRequest>,
 ) {
 
     fun getPublicKeyBytes(entry: KeyStore.PrivateKeyEntry): ByteArray {
@@ -48,12 +53,13 @@ class KeystoreSigner(
         data: ByteArray,
         algorithm: String,
         storedKey: StoredKey,
-        activity: FragmentActivity,
     ): SignResult {
         if (!storedKey.userAuthenticationRequired) {
-            if (!userPresence.requestApproval(activity, storedKey)) {
-                return SignResult.Denied
+            val request = when (val created = createUserPresenceApprovalRequest(storedKey)) {
+                is ApprovalRequestCreationResult.Created -> created.request
+                ApprovalRequestCreationResult.Busy -> return SignResult.Busy
             }
+            if (!request.awaitUserApproval()) return SignResult.Denied
 
             val signature = Signature.getInstance(algorithm)
             signature.initSign(privateKey)
@@ -69,56 +75,29 @@ class KeystoreSigner(
         }
         val crypto = BiometricPrompt.CryptoObject(signature)
 
-        return suspendCancellableCoroutine { continuation ->
-            val executor = ContextCompat.getMainExecutor(activity)
-            val biometricPrompt = BiometricPrompt(
-                activity,
-                executor,
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(
-                        result: BiometricPrompt.AuthenticationResult
-                    ) {
-                        val authenticatedSignature = result.cryptoObject?.signature
-                            ?: throw IllegalStateException(
-                                "CryptoObject signature is null after successful authentication"
-                            )
-
-                        val signatureBytes = try {
-                            authenticatedSignature.update(data)
-                            authenticatedSignature.sign()
-                        } catch (_: KeyPermanentlyInvalidatedException) {
-                            continuation.resume(SignResult.KeyInvalidated)
-                            return
-                        }
-
-                        continuation.resume(SignResult.Success(signatureBytes))
-                    }
-
-                    override fun onAuthenticationError(
-                        errorCode: Int,
-                        errString: CharSequence,
-                    ) {
-                        continuation.resume(
-                            SignResult.Error(errorCode, errString.toString())
-                        )
-                    }
-                }
-            )
-
-            val promptInfo = BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Sign with key \"${storedKey.name}\"")
-                .setAllowedAuthenticators(
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG
-                            or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                )
-                .build()
-
-            continuation.invokeOnCancellation {
-                biometricPrompt.cancelAuthentication()
-            }
-
-            biometricPrompt.authenticate(promptInfo, crypto)
+        val request =
+            when (val created = createUserAuthenticationApprovalRequest(storedKey, crypto)) {
+            is ApprovalRequestCreationResult.Created -> created.request
+            ApprovalRequestCreationResult.Busy -> return SignResult.Busy
         }
+        val outcome = request.awaitAuthentication()
+        val authenticatedSignature = when (outcome) {
+            is AuthenticationOutcome.Success ->
+                outcome.result.cryptoObject?.signature
+                    ?: throw IllegalStateException(
+                        "CryptoObject signature is null after successful authentication"
+                    )
+            AuthenticationOutcome.Denied -> return SignResult.Denied
+            is AuthenticationOutcome.Error -> return SignResult.Error(outcome.code, outcome.message)
+        }
+
+        val signatureBytes = try {
+            authenticatedSignature.update(data)
+            authenticatedSignature.sign()
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            return SignResult.KeyInvalidated
+        }
+        return SignResult.Success(signatureBytes)
     }
 
     companion object {

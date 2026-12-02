@@ -80,43 +80,46 @@ fun KeyListScreen(
             }
         },
     ) { paddingValues ->
-        if (storedKeys.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Default.Lock,
-                        contentDescription = null,
-                        modifier = Modifier.height(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "No keys",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues),
+        ) {
+            NotificationPermissionWarning()
+            if (storedKeys.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.height(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            "No keys",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(storedKeys.toList()) { storedKey ->
-                    KeyListItem(
-                        storedKey = storedKey,
-                        onClick = {
-                            navController.navigate("key_detail?id=${Uri.encode(storedKey.id)}")
-                        },
-                        onDelete = { deleteConfirmKey = storedKey },
-                    )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(storedKeys.toList()) { storedKey ->
+                        KeyListItem(
+                            storedKey = storedKey,
+                            onClick = {
+                                navController.navigate("key_detail?id=${Uri.encode(storedKey.id)}")
+                            },
+                            onDelete = { deleteConfirmKey = storedKey },
+                        )
+                    }
                 }
             }
         }
