@@ -469,17 +469,17 @@ fun CreateKeyForm(
         )
     }
 
-    val specError = listOfNotNull(
+    val firstSpecError = listOfNotNull(
         selectedPurposesError,
         blockModeError,
         encryptionPaddingError,
         signaturePaddingError,
     ).firstOrNull()
 
-    if (specError != null) {
+    if (firstSpecError != null) {
         Spacer(Modifier.height(8.dp))
         Text(
-            specError,
+            firstSpecError,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
