@@ -2,7 +2,6 @@ package com.bartmr.phonekey.main
 
 import android.app.KeyguardManager
 import android.content.Context
-import android.content.ContextWrapper
 import android.security.keystore.KeyProperties
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.bartmr.phonekey.keys.BLOCK_MODE_DISPLAY_NAMES
@@ -145,28 +143,6 @@ fun CreateKeyForm(
     repository: KeysRepository,
     onKeyCreated: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val keyguardManager = remember {
-        context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-    }
-    var hasSecureLockScreen by remember { mutableStateOf(keyguardManager.isDeviceSecure) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val lifecycle = lifecycleOwner.lifecycle
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasSecureLockScreen = keyguardManager.isDeviceSecure
-            }
-        }
-        lifecycle?.addObserver(observer)
-        onDispose { lifecycle?.removeObserver(observer) }
-    }
-
-    var name by remember { mutableStateOf("") }
-    var nameTouched by remember { mutableStateOf(false) }
-    val nameError = if (name.trim().isEmpty()) "Name must not be empty" else null
-    val visibleNameError = nameError.takeIf { nameTouched }
-
     val algorithmLabels = mapOf(
         KeyProperties.KEY_ALGORITHM_EC to "EC",
         KeyProperties.KEY_ALGORITHM_RSA to "RSA",
@@ -175,6 +151,12 @@ fun CreateKeyForm(
     )
     val algorithms = algorithmLabels.keys.toList()
     var selectedAlgorithm by remember { mutableStateOf(KeyProperties.KEY_ALGORITHM_EC) }
+    val initialDefaults = algorithmDefaults(selectedAlgorithm)
+
+    var name by remember { mutableStateOf("") }
+    var nameTouched by remember { mutableStateOf(false) }
+    val nameError = if (name.trim().isEmpty()) "Name must not be empty" else null
+    val visibleNameError = nameError.takeIf { nameTouched }
 
     val keySizes: List<Int> = when (selectedAlgorithm) {
         KeyProperties.KEY_ALGORITHM_RSA -> listOf(2048, 3072, 4096)
@@ -182,7 +164,6 @@ fun CreateKeyForm(
         KeyProperties.KEY_ALGORITHM_AES -> listOf(128, 192, 256)
         else -> listOf(128, 160, 224, 256, 384, 512)
     }
-    val initialDefaults = algorithmDefaults(selectedAlgorithm)
     var selectedKeySize by remember { mutableStateOf(initialDefaults.keySize) }
 
     val availablePurposes: List<Pair<Int, String>> = when (selectedAlgorithm) {
@@ -198,28 +179,64 @@ fun CreateKeyForm(
         }.toList()
     }
     var selectedPurposes by remember { mutableStateOf(initialDefaults.purposes) }
+    val selectedPurposesError =
+        if (selectedPurposes == 0) "Select at least one purpose" else null
 
     val showDigests = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_EC ||
             selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA
     var selectedDigests by remember { mutableStateOf(initialDefaults.digests) }
-
-    val showPaddings = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA ||
-            selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
-    val requiresEncryptionPadding = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES ||
-            (selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
-                    (selectedPurposes and (KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)) != 0)
-    var selectedEncryptionPaddings by remember { mutableStateOf(initialDefaults.encryptionPaddings) }
 
     val showSignaturePaddings = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
             (selectedPurposes and (KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)) != 0
     val requiresSignaturePadding = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
             (selectedPurposes and (KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)) != 0
     var selectedSignaturePaddings by remember { mutableStateOf(initialDefaults.signaturePaddings) }
+    val signaturePaddingError =
+        if (requiresSignaturePadding && selectedSignaturePaddings.isEmpty()) {
+            "Select at least one signature padding"
+        } else {
+            null
+        }
 
     val requiresBlockMode = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
     val showBlockModes = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
     var selectedBlockModes by remember { mutableStateOf(initialDefaults.blockModes) }
+    val blockModeError =
+        if (requiresBlockMode && selectedBlockModes.isEmpty()) {
+            "Select at least one block mode"
+        } else {
+            null
+        }
 
+    val showEncryptionPaddings = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA ||
+            selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES
+    val requiresEncryptionPadding = selectedAlgorithm == KeyProperties.KEY_ALGORITHM_AES ||
+            (selectedAlgorithm == KeyProperties.KEY_ALGORITHM_RSA &&
+                    (selectedPurposes and (KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)) != 0)
+    var selectedEncryptionPaddings by remember { mutableStateOf(initialDefaults.encryptionPaddings) }
+    val encryptionPaddingError =
+        if (requiresEncryptionPadding && selectedEncryptionPaddings.isEmpty()) {
+            "Select at least one encryption padding"
+        } else {
+            null
+        }
+
+    val context = LocalContext.current
+    val keyguardManager = remember {
+        context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+    }
+    var hasSecureLockScreen by remember { mutableStateOf(keyguardManager.isDeviceSecure) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val lifecycle = lifecycleOwner.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasSecureLockScreen = keyguardManager.isDeviceSecure
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     var userAuthRequired by remember { mutableStateOf(false) }
     var authValiditySeconds by remember { mutableStateOf("0") }
     val authValidityError = if (!userAuthRequired) {
@@ -233,27 +250,6 @@ fun CreateKeyForm(
             else -> null
         }
     }
-
-    val selectedPurposesError =
-        if (selectedPurposes == 0) "Select at least one purpose" else null
-    val blockModeError =
-        if (requiresBlockMode && selectedBlockModes.isEmpty()) {
-            "Select at least one block mode"
-        } else {
-            null
-        }
-    val encryptionPaddingError =
-        if (requiresEncryptionPadding && selectedEncryptionPaddings.isEmpty()) {
-            "Select at least one encryption padding"
-        } else {
-            null
-        }
-    val signaturePaddingError =
-        if (requiresSignaturePadding && selectedSignaturePaddings.isEmpty()) {
-            "Select at least one signature padding"
-        } else {
-            null
-        }
 
     Spacer(Modifier.height(16.dp))
 
@@ -406,7 +402,7 @@ fun CreateKeyForm(
         }
     }
 
-    if (showPaddings) {
+    if (showEncryptionPaddings) {
         Spacer(Modifier.height(16.dp))
         Text("Encryption paddings", style = MaterialTheme.typography.labelLarge)
         Spacer(Modifier.height(8.dp))
@@ -504,7 +500,7 @@ fun CreateKeyForm(
     Spacer(Modifier.height(24.dp))
 
     Button(
-        enabled = nameError == null && authValidityError == null && visibleSpecError == null,
+        enabled = nameError == null && authValidityError == null && firstSpecError == null,
         onClick = {
             val newKeySpec = NewKeySpec(
                 name = name.trim(),
