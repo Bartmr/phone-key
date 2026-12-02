@@ -20,7 +20,7 @@ import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.keys.ui.KeyCreateScreen
 import com.bartmr.phonekey.keys.ui.KeyDetailScreen
 import com.bartmr.phonekey.keys.ui.KeyListScreen
-import com.bartmr.phonekey.settings.AppSettings
+import com.bartmr.phonekey.settings.SettingsRepository
 import com.bartmr.phonekey.settings.ui.SettingsScreen
 import com.bartmr.phonekey.ui.theme.PhoneKeyTheme
 
@@ -77,7 +77,7 @@ class MainActivity : AppCompatActivity() {
 @Composable
 fun AppNavHost(
     repository: KeysRepository,
-    settings: AppSettings,
+    settings: SettingsRepository,
     onPortChanged: () -> Boolean,
 ) {
     val navController = rememberNavController()

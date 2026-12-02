@@ -2,7 +2,7 @@ package com.bartmr.phonekey.settings
 
 import android.content.Context
 
-class AppSettings(context: Context) {
+class SettingsRepository(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     var serverPort: Int

@@ -5,7 +5,7 @@ import android.util.Log
 import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.keys.KeystoreSigner
 import com.bartmr.phonekey.keys.SignResult
-import com.bartmr.phonekey.settings.AppSettings
+import com.bartmr.phonekey.settings.SettingsRepository
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -28,7 +28,7 @@ import kotlinx.serialization.json.Json
 
 class PhoneKeyHttpServer(
     private val repository: KeysRepository,
-    private val settings: AppSettings,
+    private val settings: SettingsRepository,
     private val signer: KeystoreSigner,
 ) {
     private var engine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null

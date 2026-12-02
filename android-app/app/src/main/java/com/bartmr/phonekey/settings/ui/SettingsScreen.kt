@@ -27,12 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.bartmr.phonekey.settings.AppSettings
+import com.bartmr.phonekey.settings.SettingsRepository
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    settings: AppSettings,
+    settings: SettingsRepository,
     navController: NavController,
     onPortChanged: () -> Boolean,
 ) {
@@ -41,8 +41,8 @@ fun SettingsScreen(
 
     fun save() {
         val port = portText.trim().toIntOrNull()
-        if (port == null || port !in AppSettings.MIN_SERVER_PORT..AppSettings.MAX_SERVER_PORT) {
-            error = "Enter a port between ${AppSettings.MIN_SERVER_PORT} and ${AppSettings.MAX_SERVER_PORT}"
+        if (port == null || port !in SettingsRepository.MIN_SERVER_PORT..SettingsRepository.MAX_SERVER_PORT) {
+            error = "Enter a port between ${SettingsRepository.MIN_SERVER_PORT} and ${SettingsRepository.MAX_SERVER_PORT}"
             return
         }
 
@@ -87,7 +87,7 @@ fun SettingsScreen(
                 label = { Text("Port") },
                 supportingText = {
                     Text(
-                        error ?: "Between ${AppSettings.MIN_SERVER_PORT} and ${AppSettings.MAX_SERVER_PORT} (default ${AppSettings.DEFAULT_SERVER_PORT})",
+                        error ?: "Between ${SettingsRepository.MIN_SERVER_PORT} and ${SettingsRepository.MAX_SERVER_PORT} (default ${SettingsRepository.DEFAULT_SERVER_PORT})",
                         color = if (error != null) {
                             MaterialTheme.colorScheme.error
                         } else {
