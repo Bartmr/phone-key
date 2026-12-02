@@ -39,10 +39,6 @@ class KeystoreSigner(
     private val approvalRequestSlot: ApprovalRequestSlot,
 ) {
 
-    fun getPublicKeyBytes(entry: KeyStore.PrivateKeyEntry): ByteArray {
-        return entry.certificate.publicKey.encoded
-    }
-
     suspend fun sign(
         privateKey: PrivateKey,
         data: ByteArray,

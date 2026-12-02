@@ -3,7 +3,7 @@
 The app runs a small HTTP server that allows you to use the keys stored in the Android
 Keystore, without them ever leaving the device.
 
-The server starts automatically when the app is in the foreground and stops when the app is no longer visible.
+The server starts automatically when the app starts and keeps running while it's alive. Android may stop the process while the app is in the background; reopen the app to restart the server.
 
 The API is plain HTTP with no authentication or authorization. Protection comes from the socket being bound to the device's loopback interface: only code on the phone or a host with an `adb forward` for that port can reach it.
 
@@ -118,6 +118,7 @@ The key is selected by the `{id}` path segment, using an ID from `GET /keys`.
 The request body is the raw bytes to sign, sent as `application/octet-stream`.
 
 A signing request requires the user to approve it. Allow a minute until timeout.
+
 ### Response
 
 `200 OK`
@@ -125,7 +126,13 @@ A signing request requires the user to approve it. Allow a minute until timeout.
 The response body is the raw signature bytes, sent as
 `application/octet-stream`.
 
-If the user denies the request, the server replies with a `403`.
+If the user denies the request, the server replies with a `403`. This also covers
+a timeout and the case where the approval notification cannot be shown.
+
+If the key ID is unknown, the server replies with `404`.
+
+If the key exists but is not a private key entry (e.g. a symmetric key), the
+server replies with `400`.
 
 If the key requires user authentication but the secure lock screen has been
 removed, the key is permanently invalidated by Android and the server replies
@@ -134,3 +141,5 @@ with a `410`.
 The key cannot be used again and must be deleted and recreated.
 
 If another command is in progress, the server will reply with a `409`.
+
+If signing fails for any other reason, the server replies with `500`.

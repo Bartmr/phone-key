@@ -22,6 +22,7 @@ import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import java.security.KeyStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -97,9 +98,12 @@ class PhoneKeyHttpServer(
                     signaturePaddings = storedKey.signaturePaddings,
                     encryptionPaddings = storedKey.encryptionPaddings,
                     blockModes = storedKey.blockModes,
-                    publicKeyBase64 = repository.getPublicKeyDer(storedKey.id)?.let {
-                        Base64.encodeToString(it, Base64.NO_WRAP)
-                    },
+                    publicKeyBase64 = (repository.getKeyStoreEntry(storedKey.id) as? KeyStore.PrivateKeyEntry)
+                        ?.let { entry ->
+                            val encoded = entry.certificate?.publicKey?.encoded
+                                ?: error("Keystore entry '${storedKey.id}' has no public key")
+                            Base64.encodeToString(encoded, Base64.NO_WRAP)
+                        },
                 )
             }
         }
@@ -117,11 +121,18 @@ class PhoneKeyHttpServer(
         val data = call.receive<ByteArray>()
 
         val entry = withContext(Dispatchers.IO) {
-            repository.getPrivateKeyEntry(keyId)
+            repository.getKeyStoreEntry(keyId)
         }
         if (entry == null) {
-            Log.e(TAG, "Key not found: $keyId")
+            Log.w(TAG, "Key not found: $keyId")
             call.respond(HttpStatusCode.NotFound)
+            return
+        }
+
+        val privateKeyEntry = entry as? KeyStore.PrivateKeyEntry
+        if (privateKeyEntry == null) {
+            Log.w(TAG, "Key '$keyId' is not a PrivateKeyEntry")
+            call.respond(HttpStatusCode.BadRequest)
             return
         }
 
@@ -130,7 +141,7 @@ class PhoneKeyHttpServer(
         }
         val algorithm = KeystoreSigner.deriveAlgorithm(storedKey)
 
-        val result = signer.sign(entry.privateKey, data, algorithm, storedKey)
+        val result = signer.sign(privateKeyEntry.privateKey, data, algorithm, storedKey)
 
         when (result) {
             is SignResult.Success -> {
@@ -143,7 +154,7 @@ class PhoneKeyHttpServer(
             }
 
             is SignResult.Busy -> {
-                call.respond(HttpStatusCode.Conflict, ErrorResponse("busy"))
+                call.respond(HttpStatusCode.Conflict)
             }
 
             is SignResult.KeyInvalidated -> {

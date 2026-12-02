@@ -514,7 +514,7 @@ fun CreateKeyForm(
                 userAuthenticationValidityDurationSeconds = authValiditySeconds.toIntOrNull() ?: 0,
             )
 
-            repository.generateKey(newKeySpec)
+            repository.createKey(newKeySpec)
             onKeyCreated()
 
         },

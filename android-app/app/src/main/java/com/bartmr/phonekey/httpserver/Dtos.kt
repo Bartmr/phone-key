@@ -20,8 +20,3 @@ data class KeyEntryResponse(
     val blockModes: List<String>,
     val publicKeyBase64: String?,
 )
-
-@Serializable
-data class ErrorResponse(
-    val error: String,
-)
