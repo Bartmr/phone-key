@@ -4,21 +4,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -27,15 +25,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.net.Uri
@@ -52,7 +46,6 @@ fun KeyListScreen(
     navController: NavController,
 ) {
     val storedKeys = remember { mutableStateListOf<StoredKey>() }
-    var deleteConfirmKey by remember { mutableStateOf<StoredKey?>(null) }
 
     fun refreshStoredKeys() {
         storedKeys.clear()
@@ -91,7 +84,9 @@ fun KeyListScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Icon(
                             Icons.Default.Lock,
                             contentDescription = null,
@@ -110,6 +105,7 @@ fun KeyListScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(top = 16.dp),
                 ) {
                     items(storedKeys.toList()) { storedKey ->
                         KeyListItem(
@@ -117,34 +113,11 @@ fun KeyListScreen(
                             onClick = {
                                 navController.navigate("key_detail?id=${Uri.encode(storedKey.id)}")
                             },
-                            onDelete = { deleteConfirmKey = storedKey },
                         )
                     }
                 }
             }
         }
-    }
-
-    deleteConfirmKey?.let { key ->
-        AlertDialog(
-            onDismissRequest = { deleteConfirmKey = null },
-            title = { Text("Delete key") },
-            text = { Text("Permanently delete \"${key.name}\" from the Android Keystore?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    repository.deleteKey(key.id)
-                    deleteConfirmKey = null
-                    refreshStoredKeys()
-                }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteConfirmKey = null }) {
-                    Text("Cancel")
-                }
-            },
-        )
     }
 }
 
@@ -152,7 +125,6 @@ fun KeyListScreen(
 private fun KeyListItem(
     storedKey: StoredKey,
     onClick: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -166,8 +138,6 @@ private fun KeyListItem(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.Lock, contentDescription = storedKey.algorithm)
-            Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     storedKey.name,
@@ -182,13 +152,6 @@ private fun KeyListItem(
                     storedKey.purposes.purposesToDisplayNames().joinToString(", "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = "Delete ${storedKey.name}",
-                    tint = MaterialTheme.colorScheme.error,
                 )
             }
         }

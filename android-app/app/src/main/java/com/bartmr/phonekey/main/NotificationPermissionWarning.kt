@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,12 +48,19 @@ fun NotificationPermissionWarning() {
                 tint = MaterialTheme.colorScheme.onTertiaryContainer,
             )
             Spacer(Modifier.width(16.dp))
-            Text(
-                "Notifications are off. Signing requests are approved through a notification, " +
-                    "so they will be denied while this permission is not granted.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
+            Column {
+                Text(
+                    "Notifications are off",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+                Text(
+                    "Requests to use the keys are approved through a notification, " +
+                        "so they will be denied while this permission is not granted.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
         }
     }
 }
