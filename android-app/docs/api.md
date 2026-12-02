@@ -126,8 +126,7 @@ A signing request requires the user to approve it. Allow a minute until timeout.
 The response body is the raw signature bytes, sent as
 `application/octet-stream`.
 
-If the user denies the request, the server replies with a `403`. This also covers
-a timeout and the case where the approval notification cannot be shown.
+If the user denies the request, the server replies with a `403`.
 
 If the key ID is unknown, the server replies with `404`.
 
