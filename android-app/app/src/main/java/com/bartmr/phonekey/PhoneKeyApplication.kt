@@ -25,7 +25,7 @@ class PhoneKeyApplication : Application() {
     var approvalRequest: ApprovalRequest? = null
         private set
 
-    private val pendingLock = Any()
+    private val approvalRequestLock = Any()
 
     override fun onCreate() {
         super.onCreate()
@@ -70,7 +70,7 @@ class PhoneKeyApplication : Application() {
         }
 
     private fun <T : ApprovalRequest> register(create: () -> T): ApprovalRequestCreationResult<T> =
-        synchronized(pendingLock) {
+        synchronized(approvalRequestLock) {
             if (approvalRequest != null) {
                 ApprovalRequestCreationResult.Busy
             } else {
@@ -79,7 +79,7 @@ class PhoneKeyApplication : Application() {
         }
 
     private fun onRequestFinished(request: ApprovalRequest) {
-        synchronized(pendingLock) {
+        synchronized(approvalRequestLock) {
             if (approvalRequest === request) approvalRequest = null
         }
     }
