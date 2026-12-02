@@ -17,7 +17,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.bartmr.phonekey.PhoneKeyApplication
 import com.bartmr.phonekey.keys.KeysRepository
+import com.bartmr.phonekey.keys.ui.KeyCreateScreen
+import com.bartmr.phonekey.keys.ui.KeyDetailScreen
+import com.bartmr.phonekey.keys.ui.KeyListScreen
 import com.bartmr.phonekey.settings.AppSettings
+import com.bartmr.phonekey.settings.ui.SettingsScreen
 import com.bartmr.phonekey.ui.theme.PhoneKeyTheme
 
 class MainActivity : AppCompatActivity() {
