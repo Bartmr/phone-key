@@ -96,8 +96,6 @@ Environment=PATH=%h/Android/Sdk/platform-tools:/usr/local/bin:/usr/bin:/bin
 WantedBy=default.target
 ```
 
-If you changed the server port, add `-port <port>` to `ExecStart`.
-
 Enable and start it:
 
 ```bash
