@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,8 @@ type PhoneKeyAgent struct {
 	mu         sync.Mutex
 	identities []identityEntry
 	serverURL  string
+	port       int
+	forwardMu  sync.Mutex
 }
 
 type identityEntry struct {
@@ -60,11 +63,46 @@ type identityEntry struct {
 func NewAgent(port int) *PhoneKeyAgent {
 	return &PhoneKeyAgent{
 		serverURL: fmt.Sprintf("http://127.0.0.1:%d", port),
+		port:      port,
 	}
 }
 
+// ensureAdbForward makes the phone's server reachable on localhost, forwarding
+// the local port to the same port on the device if it is not already
+// forwarded. Calls are serialized so concurrent agent requests do not race.
+func (a *PhoneKeyAgent) ensureAdbForward() error {
+	a.forwardMu.Lock()
+	defer a.forwardMu.Unlock()
+
+	forwardSpec := fmt.Sprintf("tcp:%d", a.port)
+
+	out, err := exec.Command("adb", "forward", "--list").Output()
+	if err != nil {
+		return fmt.Errorf("failed to list adb forwards: %w", err)
+	}
+
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 2 && fields[1] == forwardSpec {
+			return nil
+		}
+	}
+
+	if out, err := exec.Command("adb", "forward", forwardSpec, forwardSpec).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to run adb forward: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+
+	return nil
+}
+
 // sends a request to the given phone endpoint and returns the response status code and body.
+// The adb forward is ensured before each request so a stale or missing forward
+// is repaired without restarting the agent.
 func (a *PhoneKeyAgent) request(path string, method string, contentType string, body []byte) (int, []byte, error) {
+	if err := a.ensureAdbForward(); err != nil {
+		return 0, nil, fmt.Errorf("failed to set up adb forward: %w", err)
+	}
+
 	var reqBody io.Reader
 	if body != nil {
 		reqBody = bytes.NewReader(body)
