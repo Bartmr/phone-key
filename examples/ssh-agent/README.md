@@ -4,16 +4,23 @@ An SSH agent that proxies signing requests to the phone over `adb`, so any
 `ssh`, `git`, or `ssh-keygen` command can use the keys stored on the device.
 
 
-
-## Setup
+## Build
 
 **Prerequisites**:
 - Go 1.25 or newer
-- `adb` on your `PATH`, with the phone connected and USB debugging authorized
-- The Phone Key app installed, with at least one asymmetric key that has the
-  `SIGN` purpose (`ECDSA` P-256/P-384/P-521 or `RSA`)
 
-### 1. Start the phone server
+```bash
+cd examples/ssh-agent
+go build -o ssh-agent ./cmd/ssh-agent
+```
+
+## Run
+
+**Prerequisites**:
+- `adb` on your `PATH`, with the phone connected and USB debugging authorized
+- The Phone Key app installed.
+
+### Start the phone server
 
 Open the Phone Key app and keep it in the foreground. The HTTP server starts
 automatically and listens on `127.0.0.1:8765` by default. The port can be
@@ -21,11 +28,9 @@ changed in the app settings.
 
 Every signing request waits for you to approve it on the phone.
 
-### 2. Build and run the agent
+### Run the agent
 
 ```bash
-cd examples/ssh-agent
-go build -o ssh-agent ./cmd/ssh-agent
 ./ssh-agent
 ```
 
@@ -36,7 +41,7 @@ go build -o ssh-agent ./cmd/ssh-agent
 **Environment variables**:
 - `ANDROID_SERIAL`: point to a specific device. Use `adb devices -l` to find your device's serial number.
 
-### 3. Point SSH at the agent
+### Point SSH at the agent
 
 In the same shell (or add it to your shell profile):
 
@@ -53,7 +58,9 @@ Verify that the phone's keys are visible:
 ssh-add -l
 ```
 
-### 4. Test end to end
+## Test end to end
+
+You will need to have in the app at least one key that has the `SIGN` purpose.
 
 ```bash
 ./test-ssh-list-identities.sh   # list keys
