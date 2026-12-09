@@ -121,17 +121,13 @@ Follow the logs with:
 journalctl --user -u phone-key-ssh-agent -f
 ```
 
-Finally, export the socket in your shell profile (`~/.bashrc`, `~/.zshrc`,
-or equivalent), matching the path in `ExecStart`:
+Finally, export the socket path in your shell profile (`~/.bashrc`, `~/.zshrc`, or equivalent).
 
 ```bash
-export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/phone-key-ssh-agent.sock"
+export SSH_AUTH_SOCK="/tmp/phone-key-ssh-agent.sock"
 ```
 
-The agent needs the phone connected and USB debugging authorized at startup;
-`Restart=on-failure` retries until `adb` can reach it. If you want the service
-to run without an active login session (for example, before your first SSH
-connection), enable lingering:
+If you want the service to run without an active login session (for example, before your first SSH connection), enable lingering:
 
 ```bash
 loginctl enable-linger "$USER"
