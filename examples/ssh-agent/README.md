@@ -29,15 +29,11 @@ go build -o ssh-agent ./cmd/ssh-agent
 ./ssh-agent
 ```
 
-Use a different port if you changed it in the app:
+**Arguments**:
+- `--port`: use a different port if you changed it in the app.
 
-```bash
-./ssh-agent -port 9000
-```
-
-On startup the agent forwards the port with `adb forward tcp:<port> tcp:<port>`
-(if it is not already forwarded) and listens on the Unix socket
-`/tmp/phone-key-ssh-agent.sock`.
+**Environment variables**:
+- `ANDROID_SERIAL`: point to a specific device. Use `adb devices -l` to find your device's serial number.
 
 ### 3. Point SSH at the agent
 
