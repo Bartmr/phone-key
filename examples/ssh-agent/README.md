@@ -90,8 +90,6 @@ Description=Phone Key SSH agent
 
 [Service]
 ExecStart=%h/.local/bin/phone-key-ssh-agent
-Restart=on-failure
-RestartSec=5
 Environment=PATH=%h/Android/Sdk/platform-tools:/usr/local/bin:/usr/bin:/bin
 
 [Install]
