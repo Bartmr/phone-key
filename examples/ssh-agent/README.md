@@ -31,6 +31,7 @@ go build -o ssh-agent ./cmd/ssh-agent
 
 **Arguments**:
 - `--port`: use a different port if you changed it in the app.
+- `--socket`: create the agent socket at a different path (default `/tmp/phone-key-ssh-agent.sock`).
 
 **Environment variables**:
 - `ANDROID_SERIAL`: point to a specific device. Use `adb devices -l` to find your device's serial number.
@@ -42,6 +43,9 @@ In the same shell (or add it to your shell profile):
 ```bash
 export SSH_AUTH_SOCK=/tmp/phone-key-ssh-agent.sock
 ```
+
+Use whatever path you passed to `--socket` if you changed it. The agent prints
+the exact line to use when it starts.
 
 Verify that the phone's keys are visible:
 
@@ -89,7 +93,7 @@ directories as shown):
 Description=Phone Key SSH agent
 
 [Service]
-ExecStart=%h/.local/bin/phone-key-ssh-agent
+ExecStart=%h/.local/bin/phone-key-ssh-agent --socket %t/phone-key-ssh-agent.sock
 Environment=PATH=%h/Android/Sdk/platform-tools:/usr/local/bin:/usr/bin:/bin
 
 [Install]
@@ -111,10 +115,10 @@ journalctl --user -u phone-key-ssh-agent -f
 ```
 
 Finally, export the socket in your shell profile (`~/.bashrc`, `~/.zshrc`,
-or equivalent):
+or equivalent), matching the path in `ExecStart`:
 
 ```bash
-export SSH_AUTH_SOCK=/tmp/phone-key-ssh-agent.sock
+export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/phone-key-ssh-agent.sock"
 ```
 
 The agent needs the phone connected and USB debugging authorized at startup;
@@ -155,6 +159,9 @@ Adjust the path, then load it:
 ```bash
 launchctl load ~/Library/LaunchAgents/com.bartmr.phone-key-ssh-agent.plist
 ```
+
+If you prefer a different socket location, add `--socket` and the path to
+`ProgramArguments` and update the export below to match.
 
 Add the `SSH_AUTH_SOCK` export to `~/.zshrc` as described above. `launchd`
 does not read your shell `PATH`, so make sure `adb` is available at one of the
