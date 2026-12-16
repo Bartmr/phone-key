@@ -15,6 +15,7 @@ private sealed interface ApprovalOutcome {
 class UserPresenceApprovalRequest(
     context: Context,
     val storedKey: StoredKey,
+    override val operation: KeyOperation,
     private val onFinished: (ApprovalRequest) -> Unit,
 ) : ApprovalRequest {
 
@@ -24,6 +25,7 @@ class UserPresenceApprovalRequest(
         context = context,
         requestId = id,
         keyName = storedKey.name,
+        operation = operation,
         onDismissed = ::deny,
     )
     private val outcome = CompletableDeferred<ApprovalOutcome>()

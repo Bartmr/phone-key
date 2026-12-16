@@ -24,6 +24,11 @@ class KeysRepository(
         return json.decodeFromString(StoredKey.serializer(), raw)
     }
 
+    fun getStoredKeyOrNull(id: String): StoredKey? {
+        val raw = keysMetadata.getString(id, null) ?: return null
+        return json.decodeFromString(StoredKey.serializer(), raw)
+    }
+
     fun getKeyStoreEntry(id: String): KeyStore.Entry? =
         keyStore.getEntry(id, null)
 

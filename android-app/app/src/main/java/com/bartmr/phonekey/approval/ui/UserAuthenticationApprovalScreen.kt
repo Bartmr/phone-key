@@ -13,9 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.bartmr.phonekey.approval.KeyOperation
 
 @Composable
-fun UserAuthenticationApprovalScreen(keyName: String) {
+fun UserAuthenticationApprovalScreen(keyName: String, operation: KeyOperation) {
     Scaffold { paddingValues ->
         Column(
             modifier = Modifier
@@ -26,12 +27,12 @@ fun UserAuthenticationApprovalScreen(keyName: String) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Approve signing",
+                text = operation.approvalTitle,
                 style = MaterialTheme.typography.headlineSmall,
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Authenticate to allow signing with \"$keyName\".",
+                text = "Authenticate to allow ${operation.gerund} with \"$keyName\".",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

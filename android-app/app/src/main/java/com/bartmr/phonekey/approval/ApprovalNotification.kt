@@ -19,6 +19,7 @@ internal class ApprovalNotification(
     context: Context,
     private val requestId: String,
     private val keyName: String,
+    private val operation: KeyOperation,
     private val onDismissed: () -> Unit,
 ) {
     private val appContext = context.applicationContext
@@ -70,10 +71,10 @@ internal class ApprovalNotification(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
         )
 
-        val message = "Allow signing with \"$keyName\"?"
+        val message = "Allow ${operation.gerund} with \"$keyName\"?"
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_key)
-            .setContentTitle("Signing requested")
+            .setContentTitle(operation.notificationTitle)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(contentIntent)

@@ -142,3 +142,105 @@ The key cannot be used again and must be deleted and recreated.
 If another command is in progress, the server will reply with a `409`.
 
 If signing fails for any other reason, the server replies with `500`.
+
+---
+
+## `POST /keys/{id}/encrypt`
+
+Encrypts the supplied bytes with a key stored on the phone. The key material never
+leaves the device.
+
+### Request
+
+The key is selected by the `{id}` path segment, using an ID from `GET /keys`.
+
+The request body is the raw plaintext bytes, sent as `application/octet-stream`.
+
+Optional query parameters select the cipher configuration. They must match the
+capabilities configured on the key:
+
+- `blockMode` (AES only): one of the key's allowed block modes, e.g. `GCM`, `CBC`,
+  `CTR`, `ECB`. Defaults to `GCM` when available, otherwise the first allowed mode.
+- `padding`: `NoPadding`/`PKCS7Padding` for AES, or `OAEPPadding`/`PKCS1Padding`
+  for RSA. For AES the default depends on the block mode (`NoPadding` for
+  `GCM`/`CTR`, `PKCS7Padding` when available for `CBC`/`ECB`); for RSA it defaults
+  to `OAEPPadding` when available, otherwise `PKCS1Padding`.
+- `digest` (RSA OAEP only): one of the key's allowed digests, e.g. `SHA-256`.
+  Defaults to `SHA-256` when available.
+
+For AES modes that use an IV (`GCM`, `CBC`, `CTR`), the server generates a random
+IV and returns it in the `X-IV` response header, Base64-encoded.
+
+Encryption requires user approval, except for RSA encryption, which only uses the
+public key and is performed without prompting.
+
+### Response
+
+`200 OK`
+
+The response body is the raw ciphertext bytes, sent as `application/octet-stream`.
+
+For AES modes that use an IV, the response includes an `X-IV` header with the
+Base64-encoded IV needed to decrypt:
+
+```
+X-IV: <base64>
+```
+
+If the user denies the request, the server replies with a `403`.
+
+If the key ID is unknown, the server replies with a `404`.
+
+If the key cannot encrypt (unsupported algorithm, missing `ENCRYPT` purpose, or
+invalid/disallowed cipher parameters), the server replies with a `400`.
+
+If the key requires user authentication but the secure lock screen has been
+removed, the key is permanently invalidated by Android and the server replies
+with a `410`.
+
+If another command is in progress, the server will reply with a `409`.
+
+If encryption fails for any other reason, the server replies with `500`.
+
+---
+
+## `POST /keys/{id}/decrypt`
+
+Decrypts the supplied bytes with a key stored on the phone. Decryption requires
+user approval.
+
+### Request
+
+The key is selected by the `{id}` path segment, using an ID from `GET /keys`.
+
+The request body is the raw ciphertext bytes, sent as `application/octet-stream`.
+
+Query parameters:
+
+- `blockMode`, `padding`, `digest`: same meaning and defaults as for
+  `/keys/{id}/encrypt`. They must match the parameters used to encrypt.
+- `iv`: Base64-encoded IV returned in the `X-IV` header by `/encrypt`. Required
+  for AES `GCM`, `CBC`, and `CTR`; must not be supplied for `ECB` or RSA.
+
+### Response
+
+`200 OK`
+
+The response body is the raw plaintext bytes, sent as
+`application/octet-stream`.
+
+If the user denies the request, the server replies with a `403`.
+
+If the key ID is unknown, the server replies with a `404`.
+
+If the key cannot decrypt (unsupported algorithm, missing `DECRYPT` purpose,
+invalid/disallowed cipher parameters, missing/malformed `iv`, or ciphertext that
+cannot be decrypted), the server replies with a `400`.
+
+If the key requires user authentication but the secure lock screen has been
+removed, the key is permanently invalidated by Android and the server replies
+with a `410`.
+
+If another command is in progress, the server will reply with a `409`.
+
+If decryption fails for any other reason, the server replies with `500`.

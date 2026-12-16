@@ -6,7 +6,7 @@ import androidx.biometric.BiometricPrompt
 import com.bartmr.phonekey.approval.ApprovalRequestCreationResult
 import com.bartmr.phonekey.approval.ApprovalRequestSlot
 import com.bartmr.phonekey.approval.AuthenticationOutcome
-import java.security.KeyStore
+import com.bartmr.phonekey.approval.KeyOperation
 import java.security.PrivateKey
 import java.security.Signature
 
@@ -47,7 +47,10 @@ class KeystoreSigner(
     ): SignResult {
         if (!storedKey.userAuthenticationRequired) {
             val request = when (
-                val created = approvalRequestSlot.createUserPresenceApprovalRequest(storedKey)
+                val created = approvalRequestSlot.createUserPresenceApprovalRequest(
+                    storedKey,
+                    KeyOperation.SIGN,
+                )
             ) {
                 is ApprovalRequestCreationResult.Created -> created.request
                 ApprovalRequestCreationResult.Busy -> return SignResult.Busy
@@ -72,6 +75,7 @@ class KeystoreSigner(
             val created = approvalRequestSlot.createUserAuthenticationApprovalRequest(
                 storedKey,
                 crypto,
+                KeyOperation.SIGN,
             )
         ) {
             is ApprovalRequestCreationResult.Created -> created.request

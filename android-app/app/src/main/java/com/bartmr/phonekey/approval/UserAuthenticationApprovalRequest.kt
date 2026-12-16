@@ -24,6 +24,7 @@ class UserAuthenticationApprovalRequest(
     context: Context,
     val storedKey: StoredKey,
     val cryptoObject: BiometricPrompt.CryptoObject,
+    override val operation: KeyOperation,
     private val onFinished: (ApprovalRequest) -> Unit,
 ) : ApprovalRequest {
 
@@ -33,6 +34,7 @@ class UserAuthenticationApprovalRequest(
         context = context,
         requestId = id,
         keyName = storedKey.name,
+        operation = operation,
         onDismissed = ::deny,
     )
     private val outcome = CompletableDeferred<AuthResult>()

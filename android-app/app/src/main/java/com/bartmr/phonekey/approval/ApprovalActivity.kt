@@ -34,6 +34,7 @@ class ApprovalActivity : FragmentActivity() {
                 finish()
                 return
             }
+        pendingRequest = approvalRequest
         // Dismiss the notification as soon as the screen is opened, before the user acts.
         when (approvalRequest) {
             is UserPresenceApprovalRequest -> approvalRequest.dismissNotification()
@@ -46,6 +47,7 @@ class ApprovalActivity : FragmentActivity() {
                 when (approvalRequest) {
                     is UserPresenceApprovalRequest -> UserPresenceApprovalScreen(
                         keyName = approvalRequest.storedKey.name,
+                        operation = approvalRequest.operation,
                         onApprove = {
                             approvalRequest.approve()
                             finish()
@@ -57,6 +59,7 @@ class ApprovalActivity : FragmentActivity() {
                     )
                     is UserAuthenticationApprovalRequest -> UserAuthenticationApprovalScreen(
                         keyName = approvalRequest.storedKey.name,
+                        operation = approvalRequest.operation,
                     )
                 }
             }
@@ -103,7 +106,7 @@ class ApprovalActivity : FragmentActivity() {
         )
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Sign with key \"${request.storedKey.name}\"")
+            .setTitle("${request.operation.displayVerb} with key \"${request.storedKey.name}\"")
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG
                         or BiometricManager.Authenticators.DEVICE_CREDENTIAL

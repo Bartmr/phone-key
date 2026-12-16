@@ -1,37 +1,31 @@
 package com.bartmr.phonekey.httpserver
 
-import android.util.Base64
 import android.util.Log
-import com.bartmr.phonekey.keys.KeysRepository
+import com.bartmr.phonekey.keys.KeystoreCipher
 import com.bartmr.phonekey.keys.KeystoreSigner
-import com.bartmr.phonekey.keys.SignResult
+import com.bartmr.phonekey.keys.KeysRepository
 import com.bartmr.phonekey.settings.SettingsRepository
-import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.cio.CIOApplicationEngine
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.server.request.receive
-import io.ktor.server.response.respond
-import io.ktor.server.response.respondBytes
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import java.security.KeyStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class PhoneKeyHttpServer(
     private val repository: KeysRepository,
     private val settings: SettingsRepository,
     private val signer: KeystoreSigner,
+    private val cipher: KeystoreCipher,
 ) {
+    private val keysHandler = KeysHttpHandler(repository)
+    private val signHandler = SignHttpHandler(repository, signer)
+    private val cipherHandler = CipherHttpHandler(repository, cipher)
     private var engine: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>? = null
     private var runningPort: Int? = null
 
@@ -80,94 +74,12 @@ class PhoneKeyHttpServer(
                 json(Json { ignoreUnknownKeys = true })
             }
             routing {
-                get("/keys") { handleListKeys(call) }
-                post("/keys/{id}/sign") { handleSign(call) }
+                get("/keys") { keysHandler.handleListKeys(call) }
+                post("/keys/{id}/sign") { signHandler.handleSign(call) }
+                post("/keys/{id}/encrypt") { cipherHandler.handleEncrypt(call) }
+                post("/keys/{id}/decrypt") { cipherHandler.handleDecrypt(call) }
             }
         }
-
-    private suspend fun handleListKeys(call: ApplicationCall) {
-        val keys = withContext(Dispatchers.IO) {
-            repository.getAllStoredKeys().map { storedKey ->
-                KeyEntryResponse(
-                    id = storedKey.id,
-                    name = storedKey.name,
-                    algorithm = storedKey.algorithm,
-                    keySize = storedKey.keySize,
-                    purposes = storedKey.purposes,
-                    digests = storedKey.digests,
-                    signaturePaddings = storedKey.signaturePaddings,
-                    encryptionPaddings = storedKey.encryptionPaddings,
-                    blockModes = storedKey.blockModes,
-                    publicKeyBase64 = (repository.getKeyStoreEntry(storedKey.id) as? KeyStore.PrivateKeyEntry)
-                        ?.let { entry ->
-                            val encoded = entry.certificate?.publicKey?.encoded
-                                ?: error("Keystore entry '${storedKey.id}' has no public key")
-                            Base64.encodeToString(encoded, Base64.NO_WRAP)
-                        },
-                )
-            }
-        }
-
-        call.respond(ListKeysResponse(keys = keys))
-    }
-
-    private suspend fun handleSign(call: ApplicationCall) {
-        val keyId = call.parameters["id"]
-        if (keyId.isNullOrBlank()) {
-            call.respond(HttpStatusCode.BadRequest)
-            return
-        }
-
-        val data = call.receive<ByteArray>()
-
-        val entry = withContext(Dispatchers.IO) {
-            repository.getKeyStoreEntry(keyId)
-        }
-        if (entry == null) {
-            Log.w(TAG, "Key not found: $keyId")
-            call.respond(HttpStatusCode.NotFound)
-            return
-        }
-
-        val privateKeyEntry = entry as? KeyStore.PrivateKeyEntry
-        if (privateKeyEntry == null) {
-            Log.w(TAG, "Key '$keyId' is not a PrivateKeyEntry")
-            call.respond(HttpStatusCode.BadRequest)
-            return
-        }
-
-        val storedKey = withContext(Dispatchers.IO) {
-            repository.getStoredKey(keyId)
-        }
-        val algorithm = KeystoreSigner.deriveAlgorithm(storedKey)
-
-        val result = signer.sign(privateKeyEntry.privateKey, data, algorithm, storedKey)
-
-        when (result) {
-            is SignResult.Success -> {
-                call.respondBytes(result.signature, ContentType.Application.OctetStream)
-            }
-
-            is SignResult.Denied -> {
-                Log.i(TAG, "Signing denied by user for '$keyId'")
-                call.respond(HttpStatusCode.Forbidden)
-            }
-
-            is SignResult.Busy -> {
-                call.respond(HttpStatusCode.Conflict)
-            }
-
-            is SignResult.KeyInvalidated -> {
-                Log.e(TAG, "Key '$keyId' is permanently invalidated")
-                call.respond(HttpStatusCode.Gone)
-            }
-
-            is SignResult.Error -> {
-                Log.e(TAG, "Signing failed for '$keyId': ${result.message}")
-                call.respond(HttpStatusCode.InternalServerError)
-            }
-        }
-    }
 
     companion object {
         private const val TAG = "PhoneKeyServer"

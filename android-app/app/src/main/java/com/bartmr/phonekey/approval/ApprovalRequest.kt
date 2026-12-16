@@ -9,4 +9,5 @@ internal const val APPROVAL_TIMEOUT_MS = 60_000L
  */
 sealed interface ApprovalRequest {
     val id: String
+    val operation: KeyOperation
 }

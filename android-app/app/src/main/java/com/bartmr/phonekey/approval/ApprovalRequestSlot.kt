@@ -14,11 +14,13 @@ class ApprovalRequestSlot(context: Context) {
 
     fun createUserPresenceApprovalRequest(
         storedKey: StoredKey,
+        operation: KeyOperation,
     ): ApprovalRequestCreationResult<UserPresenceApprovalRequest> =
         register {
             UserPresenceApprovalRequest(
                 context = context,
                 storedKey = storedKey,
+                operation = operation,
                 onFinished = ::onRequestFinished,
             )
         }
@@ -26,12 +28,14 @@ class ApprovalRequestSlot(context: Context) {
     fun createUserAuthenticationApprovalRequest(
         storedKey: StoredKey,
         cryptoObject: BiometricPrompt.CryptoObject,
+        operation: KeyOperation,
     ): ApprovalRequestCreationResult<UserAuthenticationApprovalRequest> =
         register {
             UserAuthenticationApprovalRequest(
                 context = context,
                 storedKey = storedKey,
                 cryptoObject = cryptoObject,
+                operation = operation,
                 onFinished = ::onRequestFinished,
             )
         }
