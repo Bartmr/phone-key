@@ -1,6 +1,6 @@
 # Phone Key
 
-An app that turns your phone into a portable hardware-backed key store, similar to a YubiKey or Apple's Secure Enclave.
+An app that turns your phone into a portable hardware key, similar to a YubiKey or Apple's Secure Enclave.
 
 > [!TIP]
 > Curious about my AI coding setup? Reach out to me on [Linkedin](https://www.linkedin.com/in/bartmr/)
@@ -16,10 +16,10 @@ cd android-app
 ./gradlew installProdReleaseLocal
 ```
 
-## API
-
-[API](./android-app/docs/api.md)
-
 ## Examples and utilities
 
 - [SSH Agent](./examples/ssh-agent/README.md)
+
+## API
+
+[API](./android-app/docs/api.md)

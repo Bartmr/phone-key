@@ -1,6 +1,6 @@
 # Phone Key
 
-An app that turns your phone into a portable hardware-backed key store.
+An app that turns your phone into a portable hardware key, similar to a YubiKey or Apple's Secure Enclave.
 
 ## Android app (`./android-app`)
 
