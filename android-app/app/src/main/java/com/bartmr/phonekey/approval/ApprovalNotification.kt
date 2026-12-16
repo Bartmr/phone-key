@@ -71,10 +71,11 @@ internal class ApprovalNotification(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
         )
 
-        val message = "Allow ${operation.gerund} with \"$keyName\"?"
+        val operationText = KeyOperationText.of(operation)
+        val message = "Allow ${operationText.gerund} with \"$keyName\"?"
         val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_key)
-            .setContentTitle(operation.notificationTitle)
+            .setContentTitle(operationText.notificationTitle)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(contentIntent)

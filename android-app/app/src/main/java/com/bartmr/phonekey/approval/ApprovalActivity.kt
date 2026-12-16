@@ -106,7 +106,10 @@ class ApprovalActivity : FragmentActivity() {
         )
 
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("${request.operation.displayVerb} with key \"${request.storedKey.name}\"")
+            .setTitle(
+                "${KeyOperationText.of(request.operation).displayVerb} with key " +
+                        "\"${request.storedKey.name}\""
+            )
             .setAllowedAuthenticators(
                 BiometricManager.Authenticators.BIOMETRIC_STRONG
                         or BiometricManager.Authenticators.DEVICE_CREDENTIAL

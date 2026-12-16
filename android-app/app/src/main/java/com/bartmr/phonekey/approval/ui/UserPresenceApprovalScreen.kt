@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.bartmr.phonekey.approval.KeyOperation
+import com.bartmr.phonekey.approval.KeyOperationText
 
 @Composable
 fun UserPresenceApprovalScreen(
@@ -25,6 +26,8 @@ fun UserPresenceApprovalScreen(
     onApprove: () -> Unit,
     onDeny: () -> Unit,
 ) {
+    val operationText = KeyOperationText.of(operation)
+
     Scaffold { paddingValues ->
         Column(
             modifier = Modifier
@@ -35,12 +38,12 @@ fun UserPresenceApprovalScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = operation.approvalTitle,
+                text = operationText.approvalTitle,
                 style = MaterialTheme.typography.headlineSmall,
             )
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Allow this request to ${operation.verb} with \"$keyName\"?",
+                text = "Allow this request to ${operationText.verb} with \"$keyName\"?",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
